@@ -2,8 +2,17 @@
   // "name" must match the Worker's name in the Cloudflare dashboard.
   "name": "utah-reservoirs",
   "compatibility_date": "2026-10-15",
-  // Static assets only: no Worker script. Cloudflare serves everything in ./public.
+  // The script only starts the GitHub update jobs on a timer; pages and data are static files.
+  "main": "src/worker.js",
   "assets": {
-    "directory": "./public"
-  }
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  // Every three hours, at 11 minutes past (UTC).
+  "triggers": {
+    "crons": ["11 */3 * * *"]
+  },
+  "observability": { "enabled": true },
+  // Keep variables set in the Cloudflare dashboard across deploys.
+  "keep_vars": true
 }
