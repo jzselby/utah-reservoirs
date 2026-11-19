@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Weather</title>
+<title>Local Weather</title>
 <meta name="description" content="Salt Lake City forecast, almanac, air quality, sun and moon, Utah rivers and reservoirs, and city forecasts for Utah, the nation and the world.">
 <meta name="color-scheme" content="dark light">
 <style>
@@ -252,10 +252,10 @@ footer p + p { margin-top: 6px; }
   </defs>
 </svg>
 <div class="wrap">
-  <noscript><p id="msg">The Weather needs JavaScript to show the forecast.</p></noscript>
+  <noscript><p id="msg">Local Weather needs JavaScript to show the forecast.</p></noscript>
   <div id="msg" role="status" hidden></div>
   <header class="hero" id="hero">
-    <h1>The Weather</h1>
+    <h1>Local Weather</h1>
     <p class="na" id="hero-load">Loading the forecast…</p>
   </header>
   <main id="main" hidden>
@@ -362,7 +362,7 @@ footer p + p { margin-top: 6px; }
 
   /* ---------- hero ---------- */
   function renderHero() {
-    var s = W.slc, h = '<h1>The Weather</h1>';
+    var s = W.slc, h = '<h1>Local Weather</h1>';
     if (!has(s)) {
       $('hero').innerHTML = h + '<p class="na">The Salt Lake City forecast is not available right now.</p>';
       return;
