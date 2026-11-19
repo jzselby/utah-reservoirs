@@ -550,7 +550,7 @@ footer p + p { margin-top: 6px; }
       h += '<tr><th scope="row">' + esc(x.name || '') + '</th><td>' + (isNum(x.pct) ? x.pct.toFixed(1) + '%' : DASH) + '</td></tr>';
     });
     var from = r.date_from, to = r.date_to, range = to ? (from && from !== to ? apDate(from) + ' to ' + apDate(to) : apDate(to)) : '';
-    h += '</tbody></table><p class="note">' + (range ? 'Latest readings, ' + esc(range) + '. ' : '') + '<a href="../">Full details</a></p>';
+    h += '</tbody></table><p class="note">' + (range ? 'Latest readings, ' + esc(range) + '. ' : '') + '<a href="' + (/^weather\./.test(location.hostname) ? 'https://' + location.hostname.replace(/^weather\./, 'reservoirs.') + '/' : '../') + '">Full details</a></p>';
     $('s-res').innerHTML = h;
   }
   function renderPollen() {

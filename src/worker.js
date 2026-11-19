@@ -45,8 +45,43 @@ export default {
     if (results.some((r) => r.status === "rejected")) throw new Error("one or more update jobs failed to start");
   },
 
-  // Files in ./public are served directly; anything else lands here and gets the assets 404.
+  // Every request comes here first (run_worker_first in wrangler.jsonc) so that each
+  // hostname can show its own page; the files themselves still come from ./public.
   async fetch(request, env) {
-    return env.ASSETS.fetch(request);
+    return route(request, (path) => env.ASSETS.fetch(new Request(new URL(path, request.url), request)));
   },
 };
+
+const DOMAIN = "jzselby.com";
+
+// asset(path) fetches a file from ./public by its path there.
+export async function route(request, asset) {
+  const url = new URL(request.url);
+  const host = url.hostname.toLowerCase();
+  const path = url.pathname;
+
+  if (host === `weather.${DOMAIN}`) {
+    // The weather page lives in /weather/ but is this hostname's front page. Its own files
+    // (suncalc.js) are tried there first; shared ones (/data/...) fall through to the root.
+    if (path === "/weather" || path.startsWith("/weather/")) {
+      return Response.redirect(`https://${host}${path.slice("/weather".length) || "/"}${url.search}`, 301);
+    }
+    const own = await asset(`/weather${path}`);
+    return own.status === 404 && path !== "/" ? asset(path) : own;
+  }
+
+  if (host === `reservoirs.${DOMAIN}`) {
+    if (path === "/weather" || path.startsWith("/weather/")) {
+      return Response.redirect(`https://weather.${DOMAIN}${path.slice("/weather".length) || "/"}${url.search}`, 301);
+    }
+    return path.startsWith("/landing") ? asset("/__missing__") : asset(path);
+  }
+
+  if (host === DOMAIN || host === `www.${DOMAIN}`) {
+    // Deliberately empty for now.
+    return path === "/" ? asset("/landing/") : asset("/__missing__");
+  }
+
+  // The workers.dev address keeps the original layout: reservoirs at /, weather at /weather/.
+  return asset(path);
+}
