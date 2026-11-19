@@ -1,0 +1,100 @@
+
+000
+CDUS45 KGJT 182329
+CLICNY
+
+CLIMATE REPORT 
+NATIONAL WEATHER SERVICE GRAND JUNCTION CO
+429 PM MST WED NOV 18 2026
+
+...................................
+
+...THE CANYONLANDS AIRPORT UT CLIMATE SUMMARY FOR NOVEMBER 18 2026...
+VALID TODAY AS OF 0400 PM LOCAL TIME.
+
+CLIMATE NORMAL PERIOD 1991 TO 2020
+CLIMATE RECORD PERIOD 9999 TO 9999
+
+
+WEATHER ITEM   OBSERVED TIME   RECORD YEAR NORMAL DEPARTURE LAST      
+                VALUE   (LST)  VALUE       VALUE  FROM      YEAR     
+                                                  NORMAL           
+...................................................................
+TEMPERATURE (F)                                                          
+ TODAY                                                               
+  MAXIMUM         50    359 PM  MM      MM  51     -1       54   
+  MINIMUM         32    732 AM  MM      MM  26      6       39   
+  AVERAGE         41                        38      3       47     
+
+PRECIPITATION (IN)                                                    
+  TODAY            0.00         MM      MM   0.01  -0.01     0.17     
+  MONTH TO DATE    1.29                      0.24   1.05     0.46     
+  SINCE SEP 1      5.14                      1.97   3.17     3.66     
+  SINCE JAN 1      8.24                      5.97   2.27     5.60     
+
+SNOWFALL (IN)                                                              
+  TODAY           MM            MM      MM  MM     MM       MM        
+  MONTH TO DATE    T                         0.0    0.0       T       
+  SINCE SEP 1      T                        MM     MM         T       
+  SINCE JUL 1      T                        MM     MM         T       
+  SNOW DEPTH      MM                                                  
+
+DEGREE DAYS                                                           
+ HEATING                                                              
+  TODAY           24                        27     -3       18        
+  MONTH TO DATE  314                       407    -93      283        
+  SINCE SEP 1    564                       796   -232      547        
+  SINCE JUL 1    564                       797   -233      547        
+
+ COOLING                                                              
+  TODAY            0                         0      0        0        
+  MONTH TO DATE    0                         0      0        0        
+  SINCE SEP 1    278                       152    126      175        
+  SINCE JAN 1   1868                      1414    454     1590        
+...................................................................
+
+
+WIND (MPH)                                                            
+  HIGHEST WIND SPEED    16   HIGHEST WIND DIRECTION     W (250)       
+  HIGHEST GUST SPEED    22   HIGHEST GUST DIRECTION     W (250)       
+  AVERAGE WIND SPEED     4.3                                        
+
+
+SKY COVER                                                             
+  POSSIBLE SUNSHINE  MM                                                 
+  AVERAGE SKY COVER 0.0                                                 
+
+
+WEATHER CONDITIONS                                                    
+THE FOLLOWING WEATHER WAS RECORDED TODAY.                             
+  NO SIGNIFICANT WEATHER WAS OBSERVED.                                  
+
+
+RELATIVE HUMIDITY (PERCENT)
+ HIGHEST    79           800 AM                                      
+ LOWEST     33           300 PM                                      
+ AVERAGE    56                                                        
+
+..........................................................
+
+
+THE CANYONLANDS AIRPORT UT CLIMATE NORMALS FOR TOMORROW
+                         NORMAL    RECORD    YEAR                     
+ MAXIMUM TEMPERATURE (F)   50        MM        MM                      
+ MINIMUM TEMPERATURE (F)   25        MM        MM                      
+
+
+SUNRISE AND SUNSET                                                    
+NOVEMBER 18 2026......SUNRISE   705 AM MST   SUNSET   503 PM MST     
+NOVEMBER 19 2026......SUNRISE   706 AM MST   SUNSET   503 PM MST     
+
+
+-  INDICATES NEGATIVE NUMBERS.
+R  INDICATES RECORD WAS SET OR TIED.
+MM INDICATES DATA IS MISSING.
+T  INDICATES TRACE AMOUNT.
+
+
+
+
+$$

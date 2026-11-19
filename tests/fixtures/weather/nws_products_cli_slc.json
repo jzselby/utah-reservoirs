@@ -1,0 +1,143 @@
+{
+ "@context": {
+  "@version": "1.1",
+  "@vocab": "https://api.weather.gov/ontology#"
+ },
+ "@graph": [
+  {
+   "@id": "https://api.weather.gov/products/cc9149aa-d488-4419-9040-3c85676bf806",
+   "id": "cc9149aa-d488-4419-9040-3c85676bf806",
+   "wmoCollectiveId": "CDUS45",
+   "issuingOffice": "KSLC",
+   "issuanceTime": "2026-11-19T08:22:00+00:00",
+   "productCode": "CLI",
+   "productName": "Climatological Report (Daily)"
+  },
+  {
+   "@id": "https://api.weather.gov/products/1baa5b85-c083-472d-8d41-d54a153e2430",
+   "id": "1baa5b85-c083-472d-8d41-d54a153e2430",
+   "wmoCollectiveId": "CDUS45",
+   "issuingOffice": "KSLC",
+   "issuanceTime": "2026-11-19T00:38:00+00:00",
+   "productCode": "CLI",
+   "productName": "Climatological Report (Daily)"
+  },
+  {
+   "@id": "https://api.weather.gov/products/642c96e3-e454-4c66-ba5f-422c2a576ace",
+   "id": "642c96e3-e454-4c66-ba5f-422c2a576ace",
+   "wmoCollectiveId": "CDUS45",
+   "issuingOffice": "KSLC",
+   "issuanceTime": "2026-11-18T08:39:00+00:00",
+   "productCode": "CLI",
+   "productName": "Climatological Report (Daily)"
+  },
+  {
+   "@id": "https://api.weather.gov/products/70a79bc8-1fa3-4835-9385-217fe27b0f65",
+   "id": "70a79bc8-1fa3-4835-9385-217fe27b0f65",
+   "wmoCollectiveId": "CDUS45",
+   "issuingOffice": "KSLC",
+   "issuanceTime": "2026-11-18T00:42:00+00:00",
+   "productCode": "CLI",
+   "productName": "Climatological Report (Daily)"
+  },
+  {
+   "@id": "https://api.weather.gov/products/a2f942ed-f11e-4fee-942c-b400d45d88c2",
+   "id": "a2f942ed-f11e-4fee-942c-b400d45d88c2",
+   "wmoCollectiveId": "CDUS45",
+   "issuingOffice": "KSLC",
+   "issuanceTime": "2026-11-17T07:27:00+00:00",
+   "productCode": "CLI",
+   "productName": "Climatological Report (Daily)"
+  },
+  {
+   "@id": "https://api.weather.gov/products/4f9b724f-b6d4-4e44-beee-add1312cd432",
+   "id": "4f9b724f-b6d4-4e44-beee-add1312cd432",
+   "wmoCollectiveId": "CDUS45",
+   "issuingOffice": "KSLC",
+   "issuanceTime": "2026-11-17T00:38:00+00:00",
+   "productCode": "CLI",
+   "productName": "Climatological Report (Daily)"
+  },
+  {
+   "@id": "https://api.weather.gov/products/0fbec8c6-9a56-4f19-8c50-1a3ea01129cf",
+   "id": "0fbec8c6-9a56-4f19-8c50-1a3ea01129cf",
+   "wmoCollectiveId": "CDUS45",
+   "issuingOffice": "KSLC",
+   "issuanceTime": "2026-11-16T09:55:00+00:00",
+   "productCode": "CLI",
+   "productName": "Climatological Report (Daily)"
+  },
+  {
+   "@id": "https://api.weather.gov/products/42088017-5af4-4307-a0be-9d58815be58b",
+   "id": "42088017-5af4-4307-a0be-9d58815be58b",
+   "wmoCollectiveId": "CDUS45",
+   "issuingOffice": "KSLC",
+   "issuanceTime": "2026-11-16T07:47:00+00:00",
+   "productCode": "CLI",
+   "productName": "Climatological Report (Daily)"
+  },
+  {
+   "@id": "https://api.weather.gov/products/868e6e23-eed6-40e0-a614-91dc1b50c4c4",
+   "id": "868e6e23-eed6-40e0-a614-91dc1b50c4c4",
+   "wmoCollectiveId": "CDUS45",
+   "issuingOffice": "KSLC",
+   "issuanceTime": "2026-11-16T00:35:00+00:00",
+   "productCode": "CLI",
+   "productName": "Climatological Report (Daily)"
+  },
+  {
+   "@id": "https://api.weather.gov/products/00eeb782-be67-4347-a4d6-c265ab0d2c0b",
+   "id": "00eeb782-be67-4347-a4d6-c265ab0d2c0b",
+   "wmoCollectiveId": "CDUS45",
+   "issuingOffice": "KSLC",
+   "issuanceTime": "2026-11-15T07:58:00+00:00",
+   "productCode": "CLI",
+   "productName": "Climatological Report (Daily)"
+  },
+  {
+   "@id": "https://api.weather.gov/products/29daf5f5-d4d1-43ea-905c-a44da04bf8fe",
+   "id": "29daf5f5-d4d1-43ea-905c-a44da04bf8fe",
+   "wmoCollectiveId": "CDUS45",
+   "issuingOffice": "KSLC",
+   "issuanceTime": "2026-11-15T00:24:00+00:00",
+   "productCode": "CLI",
+   "productName": "Climatological Report (Daily)"
+  },
+  {
+   "@id": "https://api.weather.gov/products/fef38ce4-8ba0-4e66-8896-b8f30329f0e3",
+   "id": "fef38ce4-8ba0-4e66-8896-b8f30329f0e3",
+   "wmoCollectiveId": "CDUS45",
+   "issuingOffice": "KSLC",
+   "issuanceTime": "2026-11-14T08:01:00+00:00",
+   "productCode": "CLI",
+   "productName": "Climatological Report (Daily)"
+  },
+  {
+   "@id": "https://api.weather.gov/products/b4df5bcf-082c-4123-a058-53ebdafc3771",
+   "id": "b4df5bcf-082c-4123-a058-53ebdafc3771",
+   "wmoCollectiveId": "CDUS45",
+   "issuingOffice": "KSLC",
+   "issuanceTime": "2026-11-14T00:33:00+00:00",
+   "productCode": "CLI",
+   "productName": "Climatological Report (Daily)"
+  },
+  {
+   "@id": "https://api.weather.gov/products/c28f450c-01d3-4375-908a-8ac42c9021ad",
+   "id": "c28f450c-01d3-4375-908a-8ac42c9021ad",
+   "wmoCollectiveId": "CDUS45",
+   "issuingOffice": "KSLC",
+   "issuanceTime": "2026-11-13T07:53:00+00:00",
+   "productCode": "CLI",
+   "productName": "Climatological Report (Daily)"
+  },
+  {
+   "@id": "https://api.weather.gov/products/51898307-c17d-49ec-a4cd-f1bbd6f5bdaa",
+   "id": "51898307-c17d-49ec-a4cd-f1bbd6f5bdaa",
+   "wmoCollectiveId": "CDUS45",
+   "issuingOffice": "KSLC",
+   "issuanceTime": "2026-11-13T00:30:00+00:00",
+   "productCode": "CLI",
+   "productName": "Climatological Report (Daily)"
+  }
+ ]
+}

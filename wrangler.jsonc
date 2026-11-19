@@ -8,9 +8,10 @@
     "directory": "./public",
     "binding": "ASSETS"
   },
-  // Every three hours, at 11 minutes past (UTC).
+  // UTC. Weather edition once a day (6:11 p.m. Mountain standard time); reservoirs every three hours.
+  // Each line must also appear in SCHEDULE in src/worker.js.
   "triggers": {
-    "crons": ["11 */3 * * *"]
+    "crons": ["11 1 * * *", "11 */3 * * *"]
   },
   "observability": { "enabled": true },
   // Keep variables set in the Cloudflare dashboard across deploys.

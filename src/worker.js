@@ -6,7 +6,12 @@
 // only, with "Actions: read and write".
 
 const REPO = "jzselby/utah-reservoirs";
-const WORKFLOWS = ["weather.yml", "update.yml"];
+// Which job each cron line in wrangler.jsonc starts. Times are UTC and ignore daylight saving:
+// the weather edition is prepared at 6:11 p.m. Mountain standard time (7:11 p.m. in summer).
+const SCHEDULE = {
+  "11 1 * * *": ["weather.yml"],
+  "11 */3 * * *": ["update.yml"],
+};
 
 async function dispatch(workflow, token) {
   const res = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${workflow}/dispatches`, {
@@ -30,7 +35,9 @@ export default {
       console.error("GITHUB_TOKEN secret is not set; no update jobs were started");
       return;
     }
-    const results = await Promise.allSettled(WORKFLOWS.map((w) => dispatch(w, env.GITHUB_TOKEN)));
+    const workflows = SCHEDULE[event.cron] || [];
+    if (!workflows.length) console.error(`no job is mapped to cron "${event.cron}"`);
+    const results = await Promise.allSettled(workflows.map((w) => dispatch(w, env.GITHUB_TOKEN)));
     for (const r of results) {
       if (r.status === "fulfilled") console.log(`started ${r.value}`);
       else console.error(String(r.reason));

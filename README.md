@@ -22,6 +22,16 @@ python -m http.server -d public   # then open http://localhost:8000
 
 Published files: `data/site.json` (what the page loads) and `data/history/{id}.json` (full history per reservoir).
 
+## Local weather page (newspaper edition)
+
+`public/weather/index.html` reads `public/data/weather.json`, written by `python weather.py` (`--dry-run` prints a summary, `--now <ISO time>` replays a moment). The page is a once-a-day edition prepared in the evening, not a live feed. The edition date E is the America/Denver date of (now + 8 hours): a run from 4 p.m. on day D to 4 p.m. on D+1 makes the edition for D+1 (the scheduled run is about 6:11 p.m. Mountain).
+
+- Forecasts, the Utah map, ski snow, air quality, sun and moon are for E.
+- The almanac and the "Utah <weekday>" table are for E-1, the day of preparation, with figures up to press time (`through` marks a partial day). Sources, in order: the NWS climate report (CLI) for Salt Lake City, Cedar City, Moab and Vernal; NWS station observations (normals, records and year totals from ACIS); ACIS for the last complete day. The NWS RTP product is tried first for airports but api.weather.gov currently lists none.
+- Rivers are read at press time; reservoirs are copied from `public/data/site.json` into the `reservoirs` section.
+- Without `AIRNOW_API_KEY` the previous air-quality forecast (under 24 hours old) is carried forward.
+- Cities and stations are in `weather_config.json`; tests are in `tests/test_weather.py` (`python -m pytest -q`).
+
 ## Add a reservoir
 
 Edit `reservoirs.json`, then run `python collect.py --backfill` to pull its history. Commit the changes in `reservoirs.json` and `public/data/`.

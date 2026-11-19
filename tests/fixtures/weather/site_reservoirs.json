@@ -1,0 +1,112 @@
+{
+ "reservoirs": [
+  {
+   "id": "lake-powell",
+   "name": "Lake Powell",
+   "latest": {
+    "date": "2026-11-18",
+    "storage_af": 6478621,
+    "pct": 27.8
+   }
+  },
+  {
+   "id": "flaming-gorge",
+   "name": "Flaming Gorge Reservoir",
+   "latest": {
+    "date": "2026-11-18",
+    "storage_af": 2379369,
+    "pct": 63.5
+   }
+  },
+  {
+   "id": "bear-lake",
+   "name": "Bear Lake",
+   "latest": {
+    "date": "2026-10-31",
+    "storage_af": 474055,
+    "pct": 36.4
+   }
+  },
+  {
+   "id": "strawberry",
+   "name": "Strawberry Reservoir",
+   "latest": {
+    "date": "2026-11-18",
+    "storage_af": 836383,
+    "pct": 75.6
+   }
+  },
+  {
+   "id": "utah-lake",
+   "name": "Utah Lake",
+   "latest": {
+    "date": "2026-11-18",
+    "storage_af": 506703,
+    "pct": 58.2
+   }
+  },
+  {
+   "id": "jordanelle",
+   "name": "Jordanelle Reservoir",
+   "latest": {
+    "date": "2026-11-18",
+    "storage_af": 182872,
+    "pct": 58.2
+   }
+  },
+  {
+   "id": "sevier-bridge",
+   "name": "Sevier Bridge Reservoir (Yuba)",
+   "latest": {
+    "date": "2026-10-31",
+    "storage_af": 4988,
+    "pct": 2.1
+   }
+  },
+  {
+   "id": "willard-bay",
+   "name": "Willard Bay",
+   "latest": {
+    "date": "2026-11-18",
+    "storage_af": 111405,
+    "pct": 51.8
+   }
+  },
+  {
+   "id": "starvation",
+   "name": "Starvation Reservoir",
+   "latest": {
+    "date": "2026-11-18",
+    "storage_af": 109322,
+    "pct": 66.6
+   }
+  },
+  {
+   "id": "deer-creek",
+   "name": "Deer Creek Reservoir",
+   "latest": {
+    "date": "2026-11-17",
+    "storage_af": 79727,
+    "pct": 53.3
+   }
+  },
+  {
+   "id": "pineview",
+   "name": "Pineview Reservoir",
+   "latest": {
+    "date": "2026-11-17",
+    "storage_af": 2447,
+    "pct": 2.2
+   }
+  },
+  {
+   "id": "rockport",
+   "name": "Rockport Reservoir",
+   "latest": {
+    "date": "2026-11-18",
+    "storage_af": 25895,
+    "pct": 42.5
+   }
+  }
+ ]
+}

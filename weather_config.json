@@ -1,6 +1,6 @@
 {
   "slc": {"name": "Salt Lake City", "lat": 40.7608, "lon": -111.8910},
-  "almanac": {"sid": "KSLC", "station": "Salt Lake City International Airport"},
+  "almanac": {"sid": "KSLC", "station": "Salt Lake City International Airport", "cli": "SLC", "obs": "KSLC"},
   "air_quality": [
     {"name": "Salt Lake/Davis counties", "zip": "84101"},
     {"name": "Utah County", "zip": "84601"},
@@ -58,19 +58,35 @@
     {"name": "Brian Head", "lat": 37.7020, "lon": -112.8500, "base_ft": 9600, "summit_ft": 10970}
   ],
   "utah_yesterday": [
-    {"name": "Alta", "sid": "USC00420072", "station": "Alta"},
-    {"name": "Bluff", "sid": "USC00420788", "station": "Bluff"},
-    {"name": "Bountiful", "sid": "USC00420819", "station": "Bountiful Bench"},
-    {"name": "Bryce Canyon", "sid": "KBCE", "station": "Bryce Canyon Airport"},
-    {"name": "Cedar City", "sid": "KCDC", "station": "Cedar City Airport"},
-    {"name": "Logan", "sid": "KLGU", "station": "Logan-Cache Airport"},
-    {"name": "Moab", "sid": "KCNY", "station": "Canyonlands Field (Moab)"},
-    {"name": "Ogden", "sid": "USC00426405", "station": "Ogden NE Bench"},
-    {"name": "Price", "sid": "KPUC", "station": "Price Carbon County Airport"},
-    {"name": "Provo", "sid": "USC00427064", "station": "Provo BYU"},
-    {"name": "St George", "sid": "USC00427516", "station": "St. George"},
-    {"name": "Tooele", "sid": "USC00428771", "station": "Tooele"},
-    {"name": "Vernal", "sid": "KVEL", "station": "Vernal Municipal Airport"}
+    {"name": "Alta", "sid": "USC00420072", "station": "Alta Base", "obs": "ATB"},
+    {"name": "Bluff", "sid": "USC00420788", "station": "Blanding Municipal Airport", "obs": "KBDG"},
+    {"name": "Bountiful", "sid": "USC00420819", "station": "Bountiful Bench", "obs": "BBN"},
+    {"name": "Bryce Canyon", "sid": "KBCE", "station": "Bryce Canyon Airport", "obs": "KBCE"},
+    {"name": "Cedar City", "sid": "KCDC", "station": "Cedar City Airport", "obs": "KCDC", "cli": "CDC"},
+    {"name": "Logan", "sid": "KLGU", "station": "Logan-Cache Airport", "obs": "KLGU"},
+    {"name": "Moab", "sid": "KCNY", "station": "Canyonlands Field (Moab)", "obs": "KCNY", "cli": "CNY"},
+    {"name": "Ogden", "sid": "USC00426405", "station": "Ogden-Hinckley Airport", "obs": "KOGD"},
+    {"name": "Price", "sid": "KPUC", "station": "Price Carbon County Airport", "obs": "KPUC"},
+    {"name": "Provo", "sid": "USC00427064", "station": "Provo Municipal Airport", "obs": "KPVU"},
+    {"name": "St George", "sid": "USC00427516", "station": "St. George Regional Airport", "obs": "KSGU"},
+    {"name": "Tooele", "sid": "USC00428771", "station": "Tooele Valley Airport", "obs": "KTVY"},
+    {"name": "Vernal", "sid": "KVEL", "station": "Vernal Municipal Airport", "obs": "KVEL", "cli": "VEL"}
+  ],
+  "utah_extra": [
+    {"name": "Wendover", "obs": "KENV"},
+    {"name": "Hill Air Force Base", "obs": "KHIF"},
+    {"name": "Brigham City", "obs": "KBMC"},
+    {"name": "Heber City", "obs": "KHCR"},
+    {"name": "Nephi", "obs": "KU14"},
+    {"name": "Fillmore", "obs": "KFOM"},
+    {"name": "Milford", "obs": "KMLF"},
+    {"name": "Richfield", "obs": "KRIF"},
+    {"name": "Manti", "obs": "K41U"},
+    {"name": "Panguitch", "obs": "KU55"},
+    {"name": "Kanab", "obs": "KKNB"},
+    {"name": "Hanksville", "obs": "KHVE"},
+    {"name": "Duchesne", "obs": "KU69"},
+    {"name": "Roosevelt", "obs": "K74V"}
   ],
   "nation": [
     {"name": "Anchorage", "lat": 61.2181, "lon": -149.9003, "tz": "America/Anchorage"},

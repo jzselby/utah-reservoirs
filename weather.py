@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
-"""Collect the data for "The Weather" page into public/data/weather.json.
+"""Collect the data for the "Local Weather" newspaper page into public/data/weather.json.
 
     python weather.py                    fetch everything and write the file
     python weather.py --dry-run          print a readable summary, write nothing
     python weather.py --now 2026-11-19T19:05:00Z   pretend it is this moment
 
-Sources: National Weather Service (forecasts and ski resort snowfall), MET Norway (world forecasts,
-CC BY 4.0), NOAA ACIS (almanac and yesterday's observations), USGS (rivers) and
-AirNow (air quality; needs the AIRNOW_API_KEY environment variable, otherwise
-that section is simply null).
+The page is a once-a-day edition prepared in the evening. The edition date E is the
+America/Denver date of (now + 8 hours), so a run from 4 p.m. on day D to 4 p.m. on D+1
+makes the edition for D+1 (the scheduled run is about 6:11 p.m.). Forecasts are for E;
+the almanac and the Utah table are for E-1, the day the page is prepared, with same-day
+figures up to press time.
 
-Every section is fetched on its own. When a section (or one city in it) fails,
-the previous value from weather.json is kept if it is under 24 hours old, and a
-short message goes into "errors". Pure data handling lives above the "Network"
-section so the tests need no network. Cities, stations and sites are listed in
-weather_config.json; NWS grid cells are cached in weather_grid.json.
+Sources: National Weather Service (forecasts, ski resort snowfall, the SLC climate report
+and station observations), MET Norway (world forecasts, CC BY 4.0), NOAA ACIS (normals,
+records and the fallback for observations), USGS (rivers), the reservoir tracker's
+public/data/site.json and AirNow (air quality; needs the AIRNOW_API_KEY environment variable,
+otherwise the previous forecast is carried forward).
+
+Every section is built on its own. When a section (or one city in it) fails, the previous
+value from weather.json is kept if it is from the same edition and under 24 hours old, and a
+short message goes into "errors". Pure data handling lives above the "Network" section so
+the tests need no network. Cities, stations and sites are listed in weather_config.json;
+NWS grid cells are cached in weather_grid.json.
 """
 from __future__ import annotations
 
@@ -40,6 +47,7 @@ ROOT = Path(__file__).resolve().parent
 CONFIG_PATH = ROOT / "weather_config.json"
 GRID_PATH = ROOT / "weather_grid.json"
 OUT_PATH = ROOT / "public" / "data" / "weather.json"
+SITE_PATH = ROOT / "public" / "data" / "site.json"
 
 USER_AGENT = "utah-reservoirs-weather (+https://github.com/jzselby/utah-reservoirs)"
 NWS_POINTS_URL = "https://api.weather.gov/points/{lat},{lon}"
@@ -51,6 +59,9 @@ USGS_OGC_URL = ("https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous
                 "&monitoring_location_id={sites}&parameter_code=00060,00065&time={start}/..&limit=10000")
 USGS_LEGACY_URL = ("https://waterservices.usgs.gov/nwis/iv/?format=json&sites={sites}"
                    "&parameterCd=00060,00065&period=P2D")
+NWS_PRODUCT_LIST_URL = "https://api.weather.gov/products/types/{type}/locations/{loc}"
+NWS_PRODUCT_URL = "https://api.weather.gov/products/{id}"
+NWS_OBS_URL = "https://api.weather.gov/stations/{station}/observations?start={start}&end={end}&limit=500"
 # AirNow retired /aq/forecast/zipCode/ on Sept. 30, 2026 (it answers 410); this is its replacement.
 AIRNOW_URL = ("https://www.airnowapi.org/aq/forecast/current/?format=application/json"
               "&zipCode={zip}&API_KEY={key}")
@@ -62,6 +73,7 @@ OUTLOOK_DAYS = 7
 TIME_BUDGET_SECONDS = 480      # stop making requests after this; the job limit is 10 minutes
 NWS_WORKERS = 6
 SKI_DAYS = 3
+EDITION_LEAD = timedelta(hours=8)   # the edition is the Denver date of (now + 8 hours)
 SKI_TIMEOUT = 60               # the raw grid data is about half a megabyte
 MM_PER_INCH = 25.4
 FEET_PER_METRE = 3.28084
@@ -73,8 +85,9 @@ USGS_HISTORY = timedelta(hours=30)
 TEMP_RANGE = (-40, 125)        # °F; anything outside is a bad reading
 MAX_PRECIP_IN = 10.0
 
-SECTIONS = ("slc", "almanac", "air_quality", "rivers", "utah_map", "utah_yesterday",
+SECTIONS = ("slc", "almanac", "air_quality", "rivers", "reservoirs", "utah_map", "utah_yesterday",
             "utah_extended", "ski", "nation", "world")
+RESERVOIR_IDS = ("deer-creek", "flaming-gorge", "jordanelle", "lake-powell", "pineview", "rockport", "strawberry")
 
 AP_DAYS = ("Mon.", "Tues.", "Wed.", "Thurs.", "Fri.", "Sat.", "Sun.")
 
@@ -110,6 +123,21 @@ def parse_iso(text: str) -> datetime | None:
 
 def ap_label(d: date) -> str:
     return AP_DAYS[d.weekday()]
+
+
+def edition_date(now: datetime) -> date:
+    """The newspaper date: the America/Denver calendar date of (now + 8 hours)."""
+    return (now + EDITION_LEAD).astimezone(DENVER).date()
+
+
+def ap_clock(hour: int, minute: int) -> str:
+    """AP style clock time: '5 p.m.', '4:30 p.m.', 'noon', 'midnight'."""
+    if hour == 12 and minute == 0:
+        return "noon"
+    if hour % 24 == 0 and minute == 0:
+        return "midnight"
+    h12 = hour % 12 or 12
+    return f"{h12}{f':{minute:02d}' if minute else ''} {'a.m.' if hour % 24 < 12 else 'p.m.'}"
 
 
 def day_columns(today: date, count: int, with_today: bool) -> list[dict]:
@@ -234,6 +262,15 @@ def parse_nws_forecast(payload: dict) -> tuple[list[dict], str | None]:
     return periods, iso_utc(updated) if updated else None
 
 
+def day_period(periods: list[dict], d: date) -> dict | None:
+    return next((p for p in periods if p["day"] and p["date"] == d), None)
+
+
+def night_period(periods: list[dict], d: date) -> dict | None:
+    """The night that belongs to local date d (see nws_day)."""
+    return next((p for p in periods if not p["day"] and (p["start"] - timedelta(hours=12)).date() == d), None)
+
+
 def nws_day(periods: list[dict], d: date) -> dict:
     """High, low and wording for local date d.
 
@@ -242,8 +279,7 @@ def nws_day(periods: list[dict], d: date) -> dict:
     hour h belongs to the date of (start - 12h), which puts the after-midnight
     "Overnight" period on the previous day.
     """
-    day = next((p for p in periods if p["day"] and p["date"] == d), None)
-    night = next((p for p in periods if not p["day"] and (p["start"] - timedelta(hours=12)).date() == d), None)
+    day, night = day_period(periods, d), night_period(periods, d)
     main = day or night
     return {"hi": day["temp"] if day else None, "lo": night["temp"] if night else None,
             "short": main["short"] if main else None}
@@ -282,19 +318,15 @@ def cut_text(text: str, limit: int) -> str:
     return head[:head.rfind(" ")].rstrip(" ,;:") + "…" if " " in head else head
 
 
-def build_summary(periods: list[dict]) -> str | None:
-    """Forecast sentences for now, then "Tonight: ..." and the next day, ~250 characters at most."""
-    if not periods:
-        return None
-    first = periods[0]
-    parts = [trim_detail(first["detailed"])]
-    rest = periods[1:]
-    if first["day"]:
-        night = next((p for p in rest[:1] if not p["day"]), None)
-        if night:
-            parts.append("Tonight: " + trim_detail(night["detailed"]))
-            rest = rest[1:]
-    nxt = next((p for p in rest if p["day"]), None)
+def build_summary(periods: list[dict], edition: date) -> str | None:
+    """The edition day's forecast, then "Tonight: ..." (its night) and the next day, ~250 characters at most.
+
+    Evening runs see D's remaining "Tonight" first; it belongs to no part of the edition and is skipped.
+    """
+    day, night, nxt = day_period(periods, edition), night_period(periods, edition), day_period(periods, edition + timedelta(days=1))
+    parts = [trim_detail(day["detailed"]) if day else ""]
+    if night:
+        parts.append("Tonight: " + trim_detail(night["detailed"]))
     if nxt:
         parts.append(nxt["date"].strftime("%A") + ": " + trim_detail(nxt["detailed"]))
     parts = [p for p in parts if p and not p.endswith(": ")]
@@ -309,7 +341,7 @@ def build_summary(periods: list[dict]) -> str | None:
 
 
 def build_outlook(periods: list[dict], today: date, met_days: dict[date, dict]) -> list[dict]:
-    """Seven days starting tomorrow; days NWS does not cover come from MET Norway."""
+    """Seven days starting the day after the edition date (`today`); days NWS does not cover come from MET Norway."""
     out = []
     for i in range(1, OUTLOOK_DAYS + 1):
         d = today + timedelta(days=i)
@@ -368,15 +400,6 @@ def met_day(entries: list[dict], d: date, tz: ZoneInfo) -> dict:
         best = min(candidates, key=lambda e: abs(e["time"] - noon))
         code = code_from_met(best["s12"] or best["s6"] or best["s1"])
     return {"hi": c_to_f(max(temps)) if temps else None, "lo": c_to_f(min(temps)) if temps else None, "w": code}
-
-
-def merge_extremes(new: dict, old: dict | None) -> dict:
-    """MET's series starts at the current hour, so today's earlier highs/lows come from the last run."""
-    if not old:
-        return new
-    hi = [v for v in (new["hi"], old.get("hi")) if v is not None]
-    lo = [v for v in (new["lo"], old.get("lo")) if v is not None]
-    return {**new, "hi": max(hi) if hi else None, "lo": min(lo) if lo else None}
 
 
 # --------------------------------------------------------------------------
@@ -451,12 +474,26 @@ def parse_record(smry_row: list, d: date) -> dict | None:
     return {"value": round_half_up(value), "year": int(year.group(1))}
 
 
-def build_almanac(station: str, d: date, row: list, smry: list) -> dict:
+def build_almanac(station: str, d: date, row: list, smry: list, observed: dict | None = None) -> dict:
     """row: [date, maxt, mint, pcpn, normal maxt, normal mint, mtd, mtd normal, ytd, ytd normal];
-    smry: [record-high row, record-low row]."""
+    smry: [record-high row, record-low row].
+
+    `observed` ({'hi', 'lo', 'pcp'} from station observations) replaces the ACIS high, low and day's
+    precipitation when ACIS has no report for d yet (it is today's, still partial, day). ACIS's month and
+    year totals then run through the day before, so the day's amount is added; if the day's precipitation
+    is unknown the totals are unknown too."""
     cells = list(row[1:]) + [None] * 9
-    high, low = acis_temp(cells[0]), acis_temp(cells[1])
-    day = acis_precip(cells[2])
+    high, low, day = acis_temp(cells[0]), acis_temp(cells[1]), acis_precip(cells[2])
+    month, year = acis_amount(cells[5]), acis_amount(cells[7])
+    if observed is not None:
+        high, low, day = observed.get("hi"), observed.get("lo"), observed.get("pcp")
+        if is_number(day) or day == "T":
+            # ACIS's totals include d's own amount only if ACIS already has d's report
+            add = 0.0 if acis_precip(cells[2]) is not None else day if is_number(day) else 0.0
+            month = None if month is None else round(month + add, 2)
+            year = None if year is None else round(year + add, 2)
+        else:
+            month = year = None
     if high is None and low is None and day is None:
         raise ValueError(f"no observations for {d.isoformat()} yet")
     return {
@@ -465,8 +502,8 @@ def build_almanac(station: str, d: date, row: list, smry: list) -> dict:
         "normal_high": acis_temp(cells[3]), "normal_low": acis_temp(cells[4]),
         "record_high": parse_record(smry[0], d) if len(smry) > 0 else None,
         "record_low": parse_record(smry[1], d) if len(smry) > 1 else None,
-        "precip": {"day": day, "month": acis_amount(cells[5]), "month_normal": acis_amount(cells[6]),
-                   "year": acis_amount(cells[7]), "year_normal": acis_amount(cells[8])},
+        "precip": {"day": day, "month": month, "month_normal": acis_amount(cells[6]),
+                   "year": year, "year_normal": acis_amount(cells[8])},
     }
 
 
@@ -483,23 +520,39 @@ def read_station_day(data: list) -> dict:
     return {"hi": hi, "lo": lo, "pcp": pcp, "pcp_flag": parse_acis_value(cells[2])[1]}
 
 
-def statewide_extremes(stations: list[dict]) -> dict:
-    """Highest high, lowest low and wettest from MultiStnData rows ({'meta', 'data'}); broken values dropped."""
+def extremes_of(rows: list[dict]) -> dict:
+    """Highest high, lowest low and wettest from [{'station', 'hi', 'lo', 'pcp', 'pcp_flag'?}]; the first station
+    in name order wins a tie. A trace is not a wettest amount."""
     best: dict[str, tuple | None] = {"high": None, "low": None, "wettest": None}
-    for row in sorted(stations, key=lambda r: r["meta"].get("name", "")):
+    for r in sorted(rows, key=lambda r: r["station"]):
+        if r.get("hi") is not None and (best["high"] is None or r["hi"] > best["high"][0]):
+            best["high"] = (r["hi"], r["station"])
+        if r.get("lo") is not None and (best["low"] is None or r["lo"] < best["low"][0]):
+            best["low"] = (r["lo"], r["station"])
+        # 'A' marks a multi-day accumulation, which is not one day's rain
+        if is_number(r.get("pcp")) and r.get("pcp_flag") != "A" and (best["wettest"] is None or r["pcp"] > best["wettest"][0]):
+            best["wettest"] = (r["pcp"], r["station"])
+    out = {k: ({"value": b[0], "station": b[1]} if b else None) for k, b in best.items()}
+    if out["wettest"] and out["wettest"]["value"] <= 0:
+        # Same-day observations often cannot give an amount where it rained (pcp None). Calling the
+        # state dry on the strength of the stations that could report would be wrong, so say nothing.
+        unknown = any(r.get("pcp") is None and r.get("hi") is not None for r in rows)
+        if unknown:
+            out["wettest"] = None
+        else:   # a dry day has no wettest station
+            out["wettest"]["station"] = None
+    return out
+
+
+def statewide_extremes(stations: list[dict]) -> dict:
+    """extremes_of for ACIS MultiStnData rows ({'meta', 'data'}); broken values dropped."""
+    rows = []
+    for row in stations:
         meta = row["meta"]
         if "elev" not in meta:  # threaded "area" records have no station behind them
             continue
-        name = title_case_station(meta.get("name", "").strip())
-        v = read_station_day(row.get("data", []))
-        if v["hi"] is not None and (best["high"] is None or v["hi"] > best["high"][0]):
-            best["high"] = (v["hi"], name)
-        if v["lo"] is not None and (best["low"] is None or v["lo"] < best["low"][0]):
-            best["low"] = (v["lo"], name)
-        # 'A' marks a multi-day accumulation, which is not one day's rain
-        if is_number(v["pcp"]) and v["pcp_flag"] != "A" and (best["wettest"] is None or v["pcp"] > best["wettest"][0]):
-            best["wettest"] = (v["pcp"], name)
-    return {k: ({"value": b[0], "station": b[1]} if b else None) for k, b in best.items()}
+        rows.append({"station": title_case_station(meta.get("name", "").strip()), **read_station_day(row.get("data", []))})
+    return extremes_of(rows)
 
 
 def build_utah_yesterday(d: date, stations: list[dict], cities: list[dict]) -> tuple[dict, list[str]]:
@@ -519,6 +572,220 @@ def build_utah_yesterday(d: date, stations: list[dict], cities: list[dict]) -> t
             problems.append(f"{c['name']}: no report for {d.isoformat()}")
         out.append({"name": c["name"], "hi": v["hi"], "lo": v["lo"], "pcp": v["pcp"]})
     return {"date": d.isoformat(), **statewide_extremes(stations), "cities": out}, problems
+
+
+# --------------------------------------------------------------------------
+# NWS text products and station observations (same-day figures)
+# --------------------------------------------------------------------------
+
+MONTH_NAMES = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER",
+               "OCTOBER", "NOVEMBER", "DECEMBER"]
+_CLI_HEAD = re.compile(r"THE\s+(.+?)\s+CLIMATE SUMMARY FOR\s+([A-Z]+)\s+(\d{1,2})\s+(\d{4})", re.I)
+_CLI_ASOF = re.compile(r"VALID\s+(?:TODAY\s+)?AS OF\s+(\d{1,2}):?(\d{2})\s*([AP])\.?M", re.I)
+_CLI_ROW = re.compile(r"^\s*(MAXIMUM|MINIMUM|TODAY|YESTERDAY|MONTH TO DATE|SINCE JAN 1)\b(.*)$", re.I)
+_CLI_SECTIONS = ("TEMPERATURE", "PRECIPITATION", "SNOWFALL", "DEGREE DAYS", "WIND", "SKY COVER",
+                 "WEATHER CONDITIONS", "RELATIVE HUMIDITY")
+
+
+def cli_value(token: str | None):
+    """'47' -> 47.0, 'T' -> 'T', 'MM'/'M'/missing -> None. Negative numbers carry a minus sign."""
+    if token is None:
+        return None
+    t = token.strip().upper()
+    if t == "T":
+        return "T"
+    try:
+        v = float(t)
+    except ValueError:
+        return None
+    return v if math.isfinite(v) else None
+
+
+def cli_temp(token: str | None) -> int | None:
+    v = cli_value(token)
+    return round_half_up(v) if is_number(v) and TEMP_RANGE[0] <= v <= TEMP_RANGE[1] else None
+
+
+def cli_amount(token: str | None):
+    v = cli_value(token)
+    if v == "T":
+        return "T"
+    return round(v, 2) if is_number(v) and 0 <= v <= 100 else None
+
+
+def cli_record(value_token: str | None, year_token: str | None) -> dict | None:
+    value = cli_temp(value_token)
+    year = cli_value(year_token)
+    if value is None or not is_number(year) or not 1800 <= year <= 2100:
+        return None  # 'MM' (and a record period of 9999) mean this station has no record on file
+    return {"value": value, "year": int(year)}
+
+
+def parse_cli(text: str) -> dict:
+    """NWS Climatological Report (Daily), product CLI, for one station (fixed-format text).
+
+    Returns the summary's own date (the header's "CLIMATE SUMMARY FOR NOVEMBER 18 2026", which is the
+    day the figures belong to), `through` ('5 p.m.') when it is the afternoon issuance ("VALID TODAY AS OF
+    0500 PM LOCAL TIME") and None for the after-midnight complete day, the day's high/low with normals
+    and records, and precipitation for the day, month and year with normals. Raises ValueError when it
+    is not a readable CLI."""
+    m = _CLI_HEAD.search(text or "")
+    if not m or m.group(2).upper() not in MONTH_NAMES:
+        raise ValueError("not a climate report")
+    day = date(int(m.group(4)), MONTH_NAMES.index(m.group(2).upper()) + 1, int(m.group(3)))
+    asof = _CLI_ASOF.search(text)
+    through, through_at = None, None
+    if asof:
+        hour = int(asof.group(1)) % 12 + (12 if asof.group(3).upper() == "P" else 0)
+        through, through_at = ap_clock(hour, int(asof.group(2))), (hour, int(asof.group(2)))
+    out = {"place": m.group(1).title(), "date": day, "through": through, "through_at": through_at,
+           "high": None, "low": None, "normal_high": None, "normal_low": None,
+           "record_high": None, "record_low": None,
+           "precip": {"day": None, "month": None, "month_normal": None, "year": None, "year_normal": None}}
+    section = ""
+    for line in text.splitlines():
+        head = line.strip().upper()
+        for name in _CLI_SECTIONS:
+            if head.startswith(name):
+                section = name
+                break
+        row = _CLI_ROW.match(line)
+        if not row:
+            continue
+        label, tokens = row.group(1).upper(), row.group(2).split()
+        if section == "TEMPERATURE" and label in ("MAXIMUM", "MINIMUM") and tokens:
+            i = 1
+            if len(tokens) >= 3 and re.fullmatch(r"\d{3,4}", tokens[1]) and tokens[2].upper() in ("AM", "PM"):
+                i = 3  # the time of the extreme
+            rest = tokens[i:] + [None] * 3
+            key = "high" if label == "MAXIMUM" else "low"
+            out[key] = cli_temp(tokens[0])
+            out["record_" + key] = cli_record(rest[0], rest[1])
+            out["normal_" + key] = cli_temp(rest[2])
+        elif section == "PRECIPITATION" and tokens:
+            p = out["precip"]
+            if label in ("TODAY", "YESTERDAY"):
+                p["day"] = cli_amount(tokens[0])
+                p["day_normal"] = cli_amount(tokens[3] if len(tokens) >= 6 else tokens[1] if len(tokens) > 1 else None)
+            elif label == "MONTH TO DATE":
+                p["month"], p["month_normal"] = cli_amount(tokens[0]), cli_amount(tokens[1] if len(tokens) > 1 else None)
+            elif label == "SINCE JAN 1":
+                p["year"], p["year_normal"] = cli_amount(tokens[0]), cli_amount(tokens[1] if len(tokens) > 1 else None)
+    out["precip"].pop("day_normal", None)
+    if out["high"] is None and out["low"] is None and out["precip"]["day"] is None:
+        raise ValueError("climate report has no observations")
+    return out
+
+
+def almanac_from_cli(station: str, cli: dict) -> dict:
+    out = {"station": station, "date": cli["date"].isoformat(), "high": cli["high"], "low": cli["low"],
+           "normal_high": cli["normal_high"], "normal_low": cli["normal_low"],
+           "record_high": cli["record_high"], "record_low": cli["record_low"], "precip": dict(cli["precip"])}
+    if cli["through"]:
+        out["through"] = cli["through"]
+    return out
+
+
+_RTP_ISSUED = re.compile(r"\d{3,4}\s+[AP]M\s+[A-Z]{3}\s+[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})")
+_RTP_ROW = re.compile(r"^([A-Z0-9]{3,5})\s*:(.*?):\s*(\S+)\s*/\s*(\S+)\s*/\s*(\S+)\s*$")
+_RTP_MONTHS = [m[:3] for m in MONTH_NAMES]
+
+
+def parse_rtp(text: str) -> dict:
+    """NWS Salt Lake City 'Regional Temperature and Precipitation Report' (RTPSLC): COOP, CoCoRaHS, ASOS and
+    AWOS tables. Only the ASOS/AWOS tables (high / low / precipitation per airport, one full day) are read.
+
+    Returns {'issued': date, 'date': the day the airports' figures belong to, 'stations': {id: {...}}}. The ASOS
+    tables run "06Z YESTERDAY to 06Z", so the morning issuance reports the day before its own date.
+    Raises ValueError when the text is not an RTP with airport tables."""
+    m = _RTP_ISSUED.search(text or "")
+    if not m or m.group(1).title()[:3].upper() not in _RTP_MONTHS:
+        raise ValueError("not an RTP product")
+    issued = date(int(m.group(3)), _RTP_MONTHS.index(m.group(1).upper()) + 1, int(m.group(2)))
+    stations, in_table = {}, False
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith(".BR") and "TAIRVX" in s:
+            in_table = True
+        elif s.startswith(".END"):
+            in_table = False
+        elif in_table:
+            row = _RTP_ROW.match(s)
+            if row:
+                hi, lo, pcp = cli_temp(row.group(3)), cli_temp(row.group(4)), cli_amount(row.group(5))
+                if hi is not None and lo is not None and lo > hi:
+                    hi = lo = None
+                stations[row.group(1).upper()] = {"name": title_case_station(row.group(2).strip()),
+                                                  "hi": hi, "lo": lo, "pcp": pcp}
+    if not stations:
+        raise ValueError("RTP has no airport tables")
+    return {"issued": issued, "date": issued - timedelta(days=1 if "YESTERDAY" in text.upper() else 0),
+            "stations": stations}
+
+
+_WET_RE = re.compile(r"rain|drizzle|snow|sleet|hail|shower|thunder|flurr|freezing|ice pellets|wintry", re.I)
+OBS_PRECIP_COVERAGE = 0.8      # hourly precipitation reports needed before their sum is trusted
+
+
+def parse_observations(payload: dict) -> list[dict]:
+    """api.weather.gov station observations -> [{'time' UTC, 'temp_c', 'precip_in', 'wet'}] newest first.
+
+    Readings flagged X or B (failed quality control) are dropped. precipitationLastHour is converted to inches."""
+    out = []
+    for f in payload.get("features", []):
+        p = f.get("properties") or {}
+        t = parse_iso(p.get("timestamp") or "")
+        if t is None:
+            continue
+        temp = p.get("temperature") or {}
+        c = temp.get("value")
+        if not is_number(c) or temp.get("qualityControl") in ("X", "B"):
+            c = None
+        rain = p.get("precipitationLastHour") or {}
+        amount, unit = rain.get("value"), str(rain.get("unitCode") or "")
+        inches = None
+        if is_number(amount) and amount >= 0 and rain.get("qualityControl") not in ("X", "B"):
+            inches = amount / MM_PER_INCH if unit.endswith(":mm") else amount * 39.3701 if unit.endswith(":m") else None
+        out.append({"time": t, "temp_c": c, "precip_in": inches, "has_text": bool(p.get("textDescription")),
+                    "wet": bool(_WET_RE.search(p.get("textDescription") or ""))})
+    return out
+
+
+def observed_day(obs: list[dict]) -> dict:
+    """High, low, precipitation and the time of the last report from one local day of observations.
+
+    Temperatures are whole degrees Celsius between the hourly reports, so a high or low can be off by a
+    degree. Precipitation is the sum of the hourly amounts, trusted only when most hours reported one:
+    'T' for a trace, 0.0 for a dry day (when the station reports its weather or amounts at all), else None."""
+    temps = [c_to_f(e["temp_c"]) for e in obs if e["temp_c"] is not None]
+    temps = [t for t in temps if TEMP_RANGE[0] <= t <= TEMP_RANGE[1]]
+    out = {"hi": max(temps) if temps else None, "lo": min(temps) if temps else None, "pcp": None,
+           "last": max((e["time"] for e in obs), default=None)}
+    if not obs:
+        return out
+    amounts = [e["precip_in"] for e in obs if e["precip_in"] is not None]
+    hours = int((out["last"] - min(e["time"] for e in obs)).total_seconds() // 3600) + 1
+    wet = any(e["wet"] for e in obs) or any(a > 0 for a in amounts)
+    total = sum(amounts)
+    if amounts and len(amounts) / hours >= OBS_PRECIP_COVERAGE:
+        out["pcp"] = round(total, 2) if total >= 0.005 else ("T" if wet else 0.0)
+    elif not wet and (amounts or sum(e["has_text"] for e in obs) >= len(obs) / 2):
+        out["pcp"] = 0.0
+    return out
+
+
+def local_day_bounds(d: date) -> tuple[datetime, datetime]:
+    """UTC instants of local midnight at the start and end of day d."""
+    return (datetime.combine(d, dtime(0), DENVER).astimezone(timezone.utc),
+            datetime.combine(d + timedelta(days=1), dtime(0), DENVER).astimezone(timezone.utc))
+
+
+def through_label(last: datetime | None, d: date, now: datetime) -> str | None:
+    """'5:54 p.m.', the time of the last report, while day d is still going at `now`; None once the day is over."""
+    if last is None or now >= local_day_bounds(d)[1]:
+        return None
+    local = last.astimezone(DENVER)
+    return ap_clock(local.hour, local.minute)
 
 
 # --------------------------------------------------------------------------
@@ -586,6 +853,29 @@ def build_river(name: str, site: str, series: dict[str, list]) -> dict:
 
 
 # --------------------------------------------------------------------------
+# Reservoirs (a snapshot of the tracker's data, taken when the edition is prepared)
+# --------------------------------------------------------------------------
+
+def build_reservoirs(site: dict) -> dict:
+    """The seven reservoirs of the box from the tracker's site.json: name without "Reservoir", percent
+    full, alphabetical, and the range of dates the readings are from."""
+    items, dates = [], []
+    for r in site.get("reservoirs") or []:
+        if not isinstance(r, dict) or r.get("id") not in RESERVOIR_IDS:
+            continue
+        latest = r.get("latest") if isinstance(r.get("latest"), dict) else {}
+        pct = latest.get("pct")
+        items.append({"name": re.sub(r"\s+Reservoir\b", "", str(r.get("name") or r["id"])).strip(),
+                      "pct": round(pct, 1) if is_number(pct) else None})
+        if isinstance(latest.get("date"), str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", latest["date"]):
+            dates.append(latest["date"])
+    if not items:
+        raise ValueError("no reservoirs in the tracker data")
+    items.sort(key=lambda x: x["name"].lower())
+    return {"date_from": min(dates) if dates else None, "date_to": max(dates) if dates else None, "items": items}
+
+
+# --------------------------------------------------------------------------
 # AirNow
 # --------------------------------------------------------------------------
 
@@ -632,7 +922,8 @@ def airnow_category(row: dict) -> tuple[int, str | None]:
 
 
 def parse_airnow_area(rows, today: date) -> dict | None:
-    """Pick today's forecast (or the first date available) and report the worst pollutant."""
+    """Pick the forecast for `today` (the edition date), else the nearest later date, else the latest earlier
+    one, and report the worst pollutant."""
     def day(r):
         return str(airnow_field(r, "DateForecast", "dateValid", "validDate", "forecastDate") or "").strip()[:10]
 
@@ -704,10 +995,10 @@ def parse_snowfall(payload: dict) -> tuple[list[tuple[datetime, datetime, float 
     return blocks, elev if is_number(elev) else None
 
 
-def snow_inches(blocks: list[tuple[datetime, datetime, float | None]], d: date, now: datetime) -> float | None:
-    """Unrounded inches that fall on local day `d` from `now` on. Each block counts by the hours it overlaps
+def snow_inches(blocks: list[tuple[datetime, datetime, float | None]], d: date) -> float | None:
+    """Unrounded inches that fall on local day `d`. Each block counts by the hours it overlaps
     the day (a block from 11 p.m. to 5 a.m. is split 1 hour / 5 hours). None when no block with a value covers the day."""
-    lo = max(datetime.combine(d, dtime(0), DENVER).astimezone(timezone.utc), now)
+    lo = datetime.combine(d, dtime(0), DENVER).astimezone(timezone.utc)
     hi = datetime.combine(d + timedelta(days=1), dtime(0), DENVER).astimezone(timezone.utc)
     total, covered = 0.0, False
     for start, end, mm in blocks:
@@ -723,9 +1014,9 @@ def round_tenth(x: float) -> float:
     return round_half_up(round(x, 6) * 10) / 10
 
 
-def ski_days(blocks, dates: list[date], now: datetime) -> tuple[list[float | None], float | None]:
+def ski_days(blocks, dates: list[date]) -> tuple[list[float | None], float | None]:
     """(inches per day rounded to a tenth, total of the unrounded days rounded to a tenth); None where unknown."""
-    raw = [snow_inches(blocks, d, now) for d in dates]
+    raw = [snow_inches(blocks, d) for d in dates]
     known = [x for x in raw if x is not None]
     return [None if x is None else round_tenth(x) for x in raw], (round_tenth(sum(known)) if known else None)
 
@@ -749,6 +1040,10 @@ def carried(prev: dict, section: str, now: datetime):
     if prev.get(section) is not None and carry_age_ok(prev, section, now):
         return prev[section], prev["updated"][section]
     return None, None
+
+
+def same_edition(prev: dict, edition: date) -> bool:
+    return (prev.get("edition") or {}).get("date") == edition.isoformat()
 
 
 def prev_city_cells(prev: dict, section: str, now: datetime, same: dict, key: str = "cities") -> dict[str, dict]:
@@ -904,6 +1199,63 @@ def fetch_usgs(client: Client, sites: list[str], now: datetime) -> tuple[dict, s
     return series, "legacy"
 
 
+def fetch_cli(client: Client, loc: str, d: date, now: datetime | None = None) -> dict | None:
+    """The newest climate report (CLI) for station `loc` whose summary is for day d, or None.
+
+    The list is newest first and holds two issuances a day: the afternoon one (valid as of 4 or 5 p.m.) and a
+    complete one after midnight. Only those issued between noon on d and 2 p.m. the next day can be d's;
+    the header date is checked, so a product for another day is never used. Products issued after `now`
+    are ignored, so a replay with --now sees what was published at that moment."""
+    listing = client.get_json(NWS_PRODUCT_LIST_URL.format(type="CLI", loc=loc)).get("@graph") or []
+    lo, hi = datetime.combine(d, dtime(12), DENVER), datetime.combine(d + timedelta(days=1), dtime(14), DENVER)
+    found = []
+    for item in listing:
+        issued = parse_iso(item.get("issuanceTime") or "")
+        if issued is not None and lo <= issued < hi and item.get("id") and (now is None or issued <= now):
+            found.append((issued, item["id"]))
+    for _, pid in sorted(found, reverse=True)[:3]:
+        try:
+            cli = parse_cli(client.get_json(NWS_PRODUCT_URL.format(id=pid)).get("productText") or "")
+        except ValueError:
+            continue
+        if cli["date"] == d:
+            return cli
+    return None
+
+
+def fetch_rtp(client: Client, d: date) -> dict | None:
+    """The Salt Lake City RTP product whose airport tables are for day d, or None.
+
+    api.weather.gov currently lists no RTP products at all (the last one on forecast.weather.gov is from
+    June 16, 2026), so this normally costs one request and returns None."""
+    listing = client.get_json(NWS_PRODUCT_LIST_URL.format(type="RTP", loc="SLC")).get("@graph") or []
+    for item in listing[:3]:
+        try:
+            rtp = parse_rtp(client.get_json(NWS_PRODUCT_URL.format(id=item["id"])).get("productText") or "")
+        except (ValueError, KeyError):
+            continue
+        if rtp["date"] == d:
+            return rtp
+    return None
+
+
+def fetch_observed_day(client: Client, station: str, d: date, now: datetime) -> dict:
+    """observed_day() for a station and local day d, up to `now` (or the end of the day)."""
+    start, end = local_day_bounds(d)
+    end = min(end, now)
+    if end <= start:
+        raise FetchError(f"{d.isoformat()} has not started")
+    url = NWS_OBS_URL.format(station=station, start=iso_utc(start), end=iso_utc(end))
+    try:
+        obs = parse_observations(client.get_json(url, timeout=40))
+    except (KeyError, ValueError, TypeError, AttributeError) as exc:
+        raise FetchError(f"unexpected observations reply ({exc!r})") from None
+    result = observed_day(obs)
+    if result["hi"] is None and result["lo"] is None:
+        raise FetchError(f"no temperature reports from {station} on {d.isoformat()}")
+    return result
+
+
 # --------------------------------------------------------------------------
 # Collecting the sections
 # --------------------------------------------------------------------------
@@ -914,11 +1266,16 @@ def short_error(exc: Exception) -> str:
 
 
 class Collector:
-    """Builds every section; `client` is the only thing that touches the network."""
+    """Builds every section; `client` is the only thing that touches the network.
 
-    def __init__(self, cfg: dict, prev: dict, grid: dict, now: datetime, client: Client, airnow_key: str | None):
+    `edition` (E) is the newspaper date; forecasts are for E and `day` (E-1) is the day the page is prepared."""
+
+    def __init__(self, cfg: dict, prev: dict, grid: dict, now: datetime, client: Client, airnow_key: str | None,
+                 site: dict | None = None):
         self.cfg, self.prev, self.grid, self.now, self.client, self.airnow_key = cfg, prev, grid, now, client, airnow_key
-        self.today = now.astimezone(DENVER).date()
+        self.site = site
+        self.edition = edition_date(now)
+        self.day = self.edition - timedelta(days=1)
         self.out: dict = {}
         self.updated: dict = {}
         self.errors: list[str] = []
@@ -926,6 +1283,7 @@ class Collector:
         self.attempted: list[str] = []
         self.grid_lock = threading.Lock()
         self.usgs_api = None
+        self.sources: dict[str, str] = {}   # which source each same-day section used, for the log
         self.nws: dict[str, tuple | Exception] = {}
         self.ski: dict[str, tuple | Exception] = {}
 
@@ -936,10 +1294,11 @@ class Collector:
         self.updated[section] = iso_utc(self.now)
 
     def fail(self, section: str, exc: Exception | str) -> None:
-        """Keep the previous value if it is fresh enough, otherwise null; remember the message."""
+        """Keep the previous value if it is from this edition and fresh enough, otherwise null; remember the
+        message. (Yesterday's edition is never carried into today's.)"""
         self.failed.append(section)
         self.errors.append(f"{section}: {short_error(exc) if isinstance(exc, Exception) else exc}")
-        value, stamp = carried(self.prev, section, self.now)
+        value, stamp = carried(self.prev, section, self.now) if same_edition(self.prev, self.edition) else (None, None)
         self.out[section] = value
         self.updated[section] = stamp
 
@@ -1003,19 +1362,21 @@ class Collector:
         if not periods:
             raise ValueError("NWS returned no periods")
         met_days: dict[date, dict] = {}
-        if outlook_needs_met(periods, self.today):
+        if outlook_needs_met(periods, self.edition):
             try:
                 entries = fetch_met(self.client, self.cfg["slc"])
-                met_days = {self.today + timedelta(days=i): met_day(entries, self.today + timedelta(days=i), DENVER)
+                met_days = {self.edition + timedelta(days=i): met_day(entries, self.edition + timedelta(days=i), DENVER)
                             for i in range(1, OUTLOOK_DAYS + 1)}
             except FetchError as exc:
                 self.errors.append(f"slc/met: {short_error(exc)}")
-        return {"summary": build_summary(periods), "issued": issued,
-                "outlook": build_outlook(periods, self.today, met_days)}
+        return {"summary": build_summary(periods, self.edition), "issued": issued,
+                "outlook": build_outlook(periods, self.edition, met_days)}
 
-    def build_almanac(self) -> dict:
+    # The almanac is for `day`, with figures up to press time. Sources in order: the NWS climate report (CLI) for
+    # the day; NWS station observations with ACIS normals, records and totals; ACIS alone for the last complete day.
+
+    def acis_almanac(self, d: date, observed: dict | None = None) -> dict:
         cfg = self.cfg["almanac"]
-        d = self.today - timedelta(days=1)
         stn = self.client.get_json(ACIS_URL.format(endpoint="StnData"), body={
             "sid": cfg["sid"], "sdate": d.isoformat(), "edate": d.isoformat(), "elems": ALMANAC_ELEMS})
         row = stn["data"][0]
@@ -1025,7 +1386,37 @@ class Collector:
                 "sid": cfg["sid"], "sdate": "por", "edate": "por", "elems": RECORD_ELEMS}, timeout=60)["smry"]
         except (FetchError, KeyError, TypeError) as exc:
             self.errors.append(f"almanac/records: {short_error(exc)}")
-        return build_almanac(cfg["station"], d, row, records)
+        return build_almanac(cfg["station"], d, row, records, observed)
+
+    def build_almanac(self) -> dict:
+        cfg, d = self.cfg["almanac"], self.day
+        try:
+            cli = fetch_cli(self.client, cfg.get("cli", "SLC"), d, self.now)
+            if cli:
+                self.sources["almanac"] = "nws-cli"
+                return almanac_from_cli(cfg["station"], cli)
+            self.errors.append(f"almanac/cli: no climate report for {d.isoformat()} yet")
+        except (FetchError, KeyError, TypeError, AttributeError) as exc:
+            self.errors.append(f"almanac/cli: {short_error(exc)}")
+        try:
+            seen = fetch_observed_day(self.client, cfg.get("obs", cfg["sid"]), d, self.now)
+            out = self.acis_almanac(d, {"hi": seen["hi"], "lo": seen["lo"], "pcp": seen["pcp"]})
+            through = through_label(seen["last"], d, self.now)
+            if through:
+                out["through"] = through
+            self.sources["almanac"] = "nws-observations+acis"
+            return out
+        except (FetchError, KeyError, TypeError, ValueError, IndexError) as exc:
+            self.errors.append(f"almanac/observations: {short_error(exc)}")
+        error: Exception | None = None
+        for d2 in (d, d - timedelta(days=1)):   # the last complete day, labelled by its own date
+            try:
+                out = self.acis_almanac(d2)
+                self.sources["almanac"] = "acis"
+                return out
+            except (FetchError, KeyError, TypeError, ValueError, IndexError) as exc:
+                error = exc
+        raise error
 
     def build_air_quality(self) -> dict:
         areas = []
@@ -1038,7 +1429,7 @@ class Collector:
                 areas.append({"name": a["name"], "rows": rows})
             except FetchError as exc:
                 self.errors.append(f"air_quality/{a['name']}: {short_error(exc).replace(self.airnow_key, '***')}")
-        result = build_air_quality(areas, self.today)
+        result = build_air_quality(areas, self.edition)
         if result is None:
             raise ValueError("no forecast returned for any area")
         # a failed area keeps its old row, so the three areas stay together
@@ -1068,16 +1459,19 @@ class Collector:
             raise ValueError("no discharge readings")
         return out
 
+    def build_reservoirs(self) -> dict:
+        if self.site is None:
+            raise FetchError("tracker data (public/data/site.json) not readable")
+        return build_reservoirs(self.site)
+
     def build_utah_map(self) -> dict:
-        old = prev_city_cells(self.prev, "utah_map", self.now, {"date": self.today.isoformat()})
+        old = prev_city_cells(self.prev, "utah_map", self.now, {"date": self.edition.isoformat()})
         cities, failures = [], 0
         for c in self.cfg["utah_map"]:
             try:
                 periods, _ = self.nws_for(c)
-                cell = cell_from_nws(periods, self.today)
+                cell = cell_from_nws(periods, self.edition)
                 hi, lo, icon = cell["hi"], cell["lo"], cell["icon"]
-                if hi is None:  # the daytime period is gone late in the day: reuse this morning's high
-                    hi = old.get(c["name"], {}).get("hi")
             except Exception as exc:
                 failures += 1
                 self.errors.append(f"utah_map/{c['name']}: {short_error(exc)}")
@@ -1086,7 +1480,7 @@ class Collector:
             cities.append({"name": c["name"], "lat": c["lat"], "lon": c["lon"], "hi": hi, "lo": lo, "icon": icon})
         if failures == len(cities):
             raise FetchError("every city failed")
-        return {"date": self.today.isoformat(), "cities": cities}
+        return {"date": self.edition.isoformat(), "cities": cities}
 
     def matrix(self, section: str, cities: list[dict], columns: list[dict], cell_for) -> dict:
         """Shared shape of utah_extended / nation / world. cell_for(city, column_index) -> {'hi','lo','w'}."""
@@ -1107,7 +1501,7 @@ class Collector:
     def build_utah_extended(self) -> dict:
         by_name = {c["name"]: c for c in self.cfg["utah_map"]}
         cities = [by_name[n] for n in self.cfg["utah_extended"]]
-        columns = day_columns(self.today, 2, with_today=False)
+        columns = day_columns(self.edition, 2, with_today=False)
         dates = [date.fromisoformat(c["date"]) for c in columns]
 
         def cell_for(city):
@@ -1116,7 +1510,7 @@ class Collector:
         return self.matrix("utah_extended", cities, columns, cell_for)
 
     def build_ski(self) -> dict:
-        columns = day_columns(self.today, SKI_DAYS, with_today=True)
+        columns = day_columns(self.edition, SKI_DAYS, with_today=True)
         dates = [date.fromisoformat(c["date"]) for c in columns]
         old = prev_city_cells(self.prev, "ski", self.now, {"days": columns}, key="resorts")
         rows, failures = [], 0
@@ -1128,7 +1522,7 @@ class Collector:
                 if isinstance(result, Exception):
                     raise result
                 blocks, metres = result
-                days, total = ski_days(blocks, dates, self.now)
+                days, total = ski_days(blocks, dates)
                 row = {"name": r["name"], "elev_ft": elevation_ft(metres), "days": days, "total": total}
             except Exception as exc:
                 failures += 1
@@ -1140,56 +1534,111 @@ class Collector:
         return {"days": columns, "resorts": rows}
 
     def build_nation(self) -> dict:
-        columns = day_columns(self.today, 2, with_today=True)
+        columns = day_columns(self.edition, 2, with_today=True)
         dates = [date.fromisoformat(c["date"]) for c in columns]
-        old = {}
-        if (self.prev.get("nation") or {}).get("days") == columns and carry_age_ok(self.prev, "nation", self.now):
-            old = {c["name"]: c for c in self.prev["nation"].get("cities", [])}
 
         def cell_for(city):
             periods, _ = self.nws_for(city)
-            cells = [cell_from_nws(periods, d) for d in dates]
-            if cells[0]["hi"] is None:  # today's daytime period is gone: keep the high from earlier today
-                cells[0]["hi"] = ((old.get(city["name"]) or {}).get("days") or [{}])[0].get("hi")
-            return cells
+            return [cell_from_nws(periods, d) for d in dates]
         return self.matrix("nation", self.cfg["nation"], columns, cell_for)
 
     def build_world(self) -> dict:
-        columns = day_columns(self.today, 2, with_today=True)
+        """E and E+1 in every city's own time zone. MET's series starts at the current hour, so for cities where
+        E has already begun (east Asia, Australia at press time) the early hours of E are not in it."""
+        columns = day_columns(self.edition, 2, with_today=True)
         entries: dict[str, list[dict] | Exception] = {}
         for c in self.cfg["world"]:  # one request per city, one after another
             try:
                 entries[c["name"]] = fetch_met(self.client, c)
             except Exception as exc:
                 entries[c["name"]] = exc
-        prev_world = self.prev.get("world") or {}
-        prev_generated = parse_iso(self.prev.get("generated") or "")
-        old = {c["name"]: c for c in prev_world.get("cities", [])}
 
         def cell_for(city):
             result = entries[city["name"]]
             if isinstance(result, Exception):
                 raise result
             tz = ZoneInfo(city["tz"])
-            local_today = self.now.astimezone(tz).date()
-            cells = [met_day(result, local_today + timedelta(days=i), tz) for i in range(2)]
-            # Today's earlier hours are gone from MET's series; fold in the last run if it was the same local day.
-            if (prev_generated and prev_generated.astimezone(tz).date() == local_today
-                    and carry_age_ok(self.prev, "world", self.now) and prev_world.get("days") == columns):
-                before = ((old.get(city["name"]) or {}).get("days") or [None])[0]
-                cells[0] = merge_extremes(cells[0], before)
-            return cells
+            return [met_day(result, self.edition + timedelta(days=i), tz) for i in range(2)]
         return self.matrix("world", self.cfg["world"], columns, cell_for)
 
+    # The Utah table is for `day`. Per station, in order: the RTP product (airports; not currently published), the
+    # station's own climate report (CLI) where the NWS issues one, then NWS observations. If fewer than half of the
+    # cities come out, ACIS's last complete day is used for the whole table.
+
+    def station_day(self, spec: dict, rtp: dict | None) -> dict:
+        """{'hi', 'lo', 'pcp', 'source', 'through_at'} for one station spec ({'obs', 'cli'?}), or an Exception."""
+        d, sid = self.day, spec["obs"]
+        try:
+            row = (rtp or {}).get("stations", {}).get(sid[1:] if sid.startswith("K") and len(sid) == 4 else sid)
+            if row and not (row["hi"] is None and row["lo"] is None and row["pcp"] is None):
+                return {"hi": row["hi"], "lo": row["lo"], "pcp": row["pcp"], "source": "rtp", "through_at": None}
+            if spec.get("cli"):
+                try:
+                    cli = fetch_cli(self.client, spec["cli"], d, self.now)
+                except (FetchError, KeyError, TypeError, AttributeError) as exc:
+                    cli = None
+                    self.errors.append(f"utah_yesterday/{spec['name']}: climate report: {short_error(exc)}")
+                if cli:
+                    at = cli["through_at"]
+                    return {"hi": cli["high"], "lo": cli["low"], "pcp": cli["precip"]["day"], "source": "cli",
+                            "through_at": datetime.combine(d, dtime(*at), DENVER) if at else None}
+            seen = fetch_observed_day(self.client, sid, d, self.now)
+            return {"hi": seen["hi"], "lo": seen["lo"], "pcp": seen["pcp"], "source": "obs",
+                    "through_at": seen["last"] if through_label(seen["last"], d, self.now) else None}
+        except Exception as exc:
+            return exc
+
+    def acis_table(self) -> dict:
+        error: Exception | None = None
+        for d in (self.day, self.day - timedelta(days=1)):
+            try:
+                reply = self.client.get_json(ACIS_URL.format(endpoint="MultiStnData"), body={
+                    "state": "UT", "date": d.isoformat(), "elems": [{"name": "maxt"}, {"name": "mint"}, {"name": "pcpn"}],
+                    "meta": ["name", "sids", "elev"]}, timeout=60)
+                result, problems = build_utah_yesterday(d, reply["data"], self.cfg["utah_yesterday"])
+            except (FetchError, KeyError, TypeError, ValueError) as exc:
+                error = exc
+                continue
+            if sum(1 for c in result["cities"] if c["hi"] is not None or c["lo"] is not None) * 2 >= len(result["cities"]):
+                for p in problems:
+                    self.errors.append(f"utah_yesterday/{p}")
+                return result
+            error = ValueError(f"ACIS has few reports for {d.isoformat()}")
+        raise error
+
     def build_utah_yesterday(self) -> dict:
-        d = self.today - timedelta(days=1)
-        reply = self.client.get_json(ACIS_URL.format(endpoint="MultiStnData"), body={
-            "state": "UT", "date": d.isoformat(), "elems": [{"name": "maxt"}, {"name": "mint"}, {"name": "pcpn"}],
-            "meta": ["name", "sids", "elev"]}, timeout=60)
-        result, problems = build_utah_yesterday(d, reply["data"], self.cfg["utah_yesterday"])
-        for p in problems:
-            self.errors.append(f"utah_yesterday/{p}")
-        return result
+        cfg = self.cfg
+        specs = [{**c, "extra": False} for c in cfg["utah_yesterday"]] + [{**x, "extra": True} for x in cfg.get("utah_extra", [])]
+        rtp = None
+        try:
+            rtp = fetch_rtp(self.client, self.day)
+        except (FetchError, KeyError, TypeError, AttributeError) as exc:
+            self.errors.append(f"utah_yesterday/rtp: {short_error(exc)}")
+        with concurrent.futures.ThreadPoolExecutor(max_workers=NWS_WORKERS) as pool:
+            results = list(pool.map(lambda sp: self.station_day(sp, rtp), specs))
+        cities, rows, cutoffs, used = [], [], [], set()
+        for sp, r in zip(specs, results):
+            if isinstance(r, Exception):
+                self.errors.append(f"utah_yesterday/{sp['name']}: {short_error(r)}")
+                r = {"hi": None, "lo": None, "pcp": None, "source": None, "through_at": None}
+            else:
+                used.add(r["source"])
+                if r["through_at"]:
+                    cutoffs.append(r["through_at"])
+            rows.append({"station": sp.get("station") or sp["name"], "hi": r["hi"], "lo": r["lo"], "pcp": r["pcp"]})
+            if not sp["extra"]:
+                cities.append({"name": sp["name"], "hi": r["hi"], "lo": r["lo"], "pcp": r["pcp"]})
+        have = sum(1 for c in cities if c["hi"] is not None or c["lo"] is not None)
+        if have * 2 < len(cities):
+            self.errors.append(f"utah_yesterday: only {have} of {len(cities)} cities from NWS; using ACIS")
+            self.sources["utah_yesterday"] = "acis"
+            return self.acis_table()
+        self.sources["utah_yesterday"] = "+".join(sorted(used))
+        out = {"date": self.day.isoformat(), **extremes_of(rows), "cities": cities}
+        if cutoffs:
+            earliest = min(cutoffs).astimezone(DENVER)
+            out["through"] = ap_clock(earliest.hour, earliest.minute)
+        return out
 
     # -- the run ---------------------------------------------------------------
 
@@ -1199,10 +1648,11 @@ class Collector:
         self.section("almanac", self.build_almanac)
         if self.airnow_key:
             self.section("air_quality", self.build_air_quality)
-        else:  # not an error: the key is optional. Keep a fresh previous forecast so a keyless
-            # run (a developer's machine) cannot wipe what the keyed job published.
+        else:  # not an error: the key is optional. Keep a fresh previous forecast (of any edition: its date is
+            # on the page) so a keyless run, such as a developer's machine, cannot wipe what the keyed job published.
             self.out["air_quality"], self.updated["air_quality"] = carried(self.prev, "air_quality", self.now)
         self.section("rivers", self.build_rivers)
+        self.section("reservoirs", self.build_reservoirs)
         self.section("utah_map", self.build_utah_map)
         self.section("utah_yesterday", self.build_utah_yesterday)
         self.section("utah_extended", self.build_utah_extended)
@@ -1210,7 +1660,8 @@ class Collector:
         self.section("ski", self.build_ski)
         self.section("nation", self.build_nation)
         self.section("world", self.build_world)
-        doc = {"generated": iso_utc(self.now), "today": self.today.isoformat()}
+        doc = {"generated": iso_utc(self.now), "edition": {"date": self.edition.isoformat(), "prepared": iso_utc(self.now)},
+               "today": self.edition.isoformat()}
         doc.update({name: self.out[name] for name in SECTIONS})
         doc["updated"] = {name: self.updated[name] for name in SECTIONS}
         doc["errors"] = self.errors
@@ -1241,7 +1692,8 @@ def _fmt(v) -> str:
 
 
 def print_summary(doc: dict, extra: dict) -> None:
-    print(f"generated {doc['generated']}  today {doc['today']}")
+    print(f"generated {doc['generated']}  edition {doc['edition']['date']} "
+          f"({datetime.fromisoformat(doc['edition']['date']).strftime('%A')})")
     slc = doc["slc"]
     if slc:
         print(f"slc: issued {slc['issued']}\n  {slc['summary']}")
@@ -1250,12 +1702,16 @@ def print_summary(doc: dict, extra: dict) -> None:
     a = doc["almanac"]
     if a:
         p = a["precip"]
-        print(f"almanac {a['date']}: high {a['high']} low {a['low']} normal {a['normal_high']}/{a['normal_low']} "
+        print(f"almanac {a['date']} [{extra.get('sources', {}).get('almanac')}]"
+              f"{', through ' + a['through'] if a.get('through') else ''}: high {a['high']} low {a['low']} normal {a['normal_high']}/{a['normal_low']} "
               f"record high {a['record_high']} record low {a['record_low']}\n  precip {p}")
     aq = doc["air_quality"]
     print("air_quality: " + ("null" if aq is None else f"{aq['date']} " + "; ".join(
         f"{x['name']} {x['category']} {x['aqi']} {x['pollutant']}" for x in aq["areas"])))
     print("rivers: " + "; ".join(f"{r['name']} {r['flow_cfs']} cfs {r['trend']}" for r in doc["rivers"] or []))
+    res = doc["reservoirs"]
+    if res:
+        print(f"reservoirs {res['date_from']}..{res['date_to']}: " + "; ".join(f"{r['name']} {r['pct']}" for r in res["items"]))
     m = doc["utah_map"]
     if m:
         print(f"utah_map {m['date']}: {len(m['cities'])} cities")
@@ -1263,7 +1719,8 @@ def print_summary(doc: dict, extra: dict) -> None:
             print(f"  {c['name']:<16} {_fmt(c['hi']):>3}/{_fmt(c['lo']):<3} {c['icon']}")
     y = doc["utah_yesterday"]
     if y:
-        print(f"utah_yesterday {y['date']}: high {y['high']} low {y['low']} wettest {y['wettest']}")
+        print(f"utah_yesterday {y['date']} [{extra.get('sources', {}).get('utah_yesterday')}]"
+              f"{', through ' + y['through'] if y.get('through') else ''}: high {y['high']} low {y['low']} wettest {y['wettest']}")
         for c in y["cities"]:
             print(f"  {c['name']:<14} {_fmt(c['hi']):>3}/{_fmt(c['lo']):<3} pcp {_fmt(c['pcp'])}")
     ski = doc["ski"]
@@ -1295,7 +1752,9 @@ def run(args: argparse.Namespace, now: datetime) -> int:
         prev = {}
     grid = load_json(GRID_PATH, {})
     grid_before = serialize_grid(grid)
-    collector = Collector(cfg, prev, grid, now, Client(), os.environ.get("AIRNOW_API_KEY") or None)
+    site = load_json(SITE_PATH, None)
+    collector = Collector(cfg, prev, grid, now, Client(), os.environ.get("AIRNOW_API_KEY") or None,
+                          site if isinstance(site, dict) else None)
     doc = collector.run()
 
     if collector.attempted and len(collector.failed) == len(collector.attempted):
@@ -1304,7 +1763,7 @@ def run(args: argparse.Namespace, now: datetime) -> int:
             print(f"  {e}", file=sys.stderr)
         return 1
     print_summary(doc, {"requests": collector.client.requests, "usgs": collector.usgs_api,
-                        "seconds": time.monotonic() - started})
+                        "seconds": time.monotonic() - started, "sources": collector.sources})
     if args.dry_run:
         return 0
     changed = []

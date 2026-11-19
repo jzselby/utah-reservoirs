@@ -132,6 +132,7 @@ h1, h2, h3, .cond {
 .hero h1 { font-size: 38px; line-height: 1.1; }
 .hero .summary { margin-top: 8px; max-width: 62ch; font-size: 17px; line-height: 1.4; font-family: Georgia, "Times New Roman", Times, serif; }
 .hero .issued { margin-top: 8px; font-size: 12.5px; color: var(--hero-text-2); }
+.hero h1 + .issued { margin-top: 4px; }
 .hero .na { color: var(--hero-text-2); margin-top: 8px; }
 .strip { margin: 18px 0 0; padding: 0 0 4px; list-style: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; }
 .strip li { min-width: 0; }
@@ -157,7 +158,6 @@ h1, h2, h3, .cond {
 h2 { font-size: 26px; line-height: 1.1; }
 h2 + .sub { margin-top: 3px; }
 .sub { font-size: 12.5px; color: var(--muted); }
-.asof { font-size: 12px; color: var(--muted); font-weight: 400; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: 0; display: block; margin: 3px 0 0; }
 h3 { font-size: 15px; line-height: 1.2; margin: 12px 0 4px; }
 .na { color: var(--muted); font-size: 14px; margin-top: 8px; }
 .ph { margin-top: 8px; padding: 10px 12px; border: 1px dashed var(--dash); border-radius: 3px; font-size: 13.5px; color: var(--text-2); line-height: 1.4; }
@@ -282,8 +282,8 @@ footer p + p { margin-top: 6px; }
     </div>
   </main>
   <footer id="footer" hidden>
-    <p>Forecasts for Salt Lake City, Utah and U.S. cities: National Weather Service. Ski resort snow forecasts: National Weather Service. World forecasts and the 7th day of the outlook: data from The Norwegian Meteorological Institute (MET Norway), CC BY 4.0. Air quality: AirNow. Almanac and statewide observations: NOAA Regional Climate Centers (ACIS). Rivers: U.S. Geological Survey. Reservoirs: Bureau of Reclamation via USDA NRCS. Sun and moon: computed with SunCalc.</p>
-    <p id="updated"></p>
+    <p>Forecasts for Salt Lake City, Utah and U.S. cities: National Weather Service. Ski resort snow forecasts: National Weather Service. World forecasts and the 7th day of the outlook: data from The Norwegian Meteorological Institute (MET Norway), CC BY 4.0. Air quality: AirNow. Almanac and Utah observations: National Weather Service climate reports and station observations, with normals and records from NOAA Regional Climate Centers (ACIS). Rivers: U.S. Geological Survey. Reservoirs: Bureau of Reclamation via USDA NRCS. Sun and moon: computed with SunCalc.</p>
+    <p id="prepared"></p>
   </footer>
 </div>
 <script src="suncalc.js"></script>
@@ -294,7 +294,7 @@ footer p + p { margin-top: 6px; }
   var MONTHS = ['Jan.', 'Feb.', 'March', 'April', 'May', 'June', 'July', 'Aug.', 'Sept.', 'Oct.', 'Nov.', 'Dec.'];
   var WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var DASH = '–';
-  var NA = '<p class="na">Not available right now</p>';
+  var NA = '<p class="na">Not available for this edition</p>';
   var W = null;
 
   /* ---------- helpers ---------- */
@@ -339,39 +339,41 @@ footer p + p { margin-top: 6px; }
     return p.y + '-' + (p.m < 10 ? '0' : '') + p.m + '-' + (p.d < 10 ? '0' : '') + p.d;
   }
   function parseTime(s) { var t = Date.parse(s); return isNaN(t) ? null : new Date(t); }
-  function tzName(date) {
-    try {
-      var parts = new Intl.DateTimeFormat('en-US', { timeZone: TZ, timeZoneName: 'short' }).formatToParts(date);
-      for (var i = 0; i < parts.length; i++) if (parts[i].type === 'timeZoneName') return parts[i].value;
-    } catch (e) { /* ignore */ }
-    return '';
+  function dayName(date) {
+    try { return new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'long' }).format(date); } catch (e) { return ''; }
   }
-  function stamp(date) {
-    var today = ymdOf(new Date());
-    var day = ymdOf(date);
-    return (day === today ? '' : apDate(day) + ', ') + apTime(date);
+  function head(id, title) {
+    return '<h2 id="' + id + '">' + esc(title) + '</h2>';
   }
-  function stale(key, hours) {
-    var u = W && W.updated && W.updated[key];
-    var t = u && parseTime(u);
-    if (!t || Date.now() - t.getTime() <= hours * 3600e3) return '';
-    return '<span class="asof">as of ' + esc(stamp(t)) + '</span>';
+  /* The edition date and the day before it, from the data only (the visitor's clock is used once, for the stale-edition notice). */
+  function editionDate() { return W && (W.edition && ymd(W.edition.date) ? W.edition.date : ymd(W.today) ? W.today : null); }
+  function addDays(s, n) {
+    var p = ymd(s), d = new Date(Date.UTC(p.y, p.m - 1, p.d + n));
+    return d.getUTCFullYear() + '-' + (d.getUTCMonth() < 9 ? '0' : '') + (d.getUTCMonth() + 1) + '-' + (d.getUTCDate() < 10 ? '0' : '') + d.getUTCDate();
   }
-  function head(id, title, key, hours) {
-    return '<h2 id="' + id + '">' + esc(title) + (key ? stale(key, hours || 6) : '') + '</h2>';
+  function dayCount(s) { var p = ymd(s); return Math.round(Date.UTC(p.y, p.m - 1, p.d) / 864e5); }
+  /* "Yesterday" only for the day before the edition; any other day is named, so an older fallback is never called yesterday. */
+  function dayLabel(s) {
+    var e = editionDate();
+    return e && s === addDays(e, -1) ? 'Yesterday' : weekday(s);
   }
   function has(o) { return o && typeof o === 'object'; }
 
   /* ---------- hero ---------- */
   function renderHero() {
-    var s = W.slc, h = '<h1>Local Weather</h1>';
+    var s = W.slc, h = '<h1>Local Weather</h1>', ed = editionDate();
+    if (ed) h += '<p class="issued">' + esc(weekday(ed) + ', ' + apDate(ed) + ', ' + ymd(ed).y) + '</p>';
+    var today = ymdOf(new Date());   // the visitor's clock, used only for this notice
+    if (ed && dayCount(today) - dayCount(ed) > 1) {
+      h += '<p class="issued">This is the edition for ' + esc(weekday(ed) + ', ' + apDate(ed)) + '; a newer one has not been published yet.</p>';
+    }
     if (!has(s)) {
-      $('hero').innerHTML = h + '<p class="na">The Salt Lake City forecast is not available right now.</p>';
+      $('hero').innerHTML = h + '<p class="na">The Salt Lake City forecast is not available for this edition.</p>';
       return;
     }
     if (s.summary) h += '<p class="summary">' + esc(s.summary) + '</p>';
-    var issued = s.issued && parseTime(s.issued);
-    if (issued) h += '<p class="issued">NWS forecast issued ' + esc(apTime(issued)) + '</p>';
+    var prepared = W.edition && parseTime(W.edition.prepared);
+    if (prepared) h += '<p class="issued">Forecasts prepared ' + esc(apTime(prepared) + ' ' + dayName(prepared)) + '</p>';
     var days = Array.isArray(s.outlook) ? s.outlook : [];
     if (days.length) {
       h += '<ul class="strip" tabindex="0" aria-label="Seven-day outlook for Salt Lake City">';
@@ -389,10 +391,10 @@ footer p + p { margin-top: 6px; }
 
   /* ---------- almanac ---------- */
   function renderAlmanac() {
-    var a = W.almanac, h = head('h-almanac', 'Almanac', 'almanac', 72);
+    var a = W.almanac, h = head('h-almanac', 'Almanac');
     if (!has(a)) { $('s-almanac').innerHTML = h + NA; return; }
     var md = ymd(a.date), mdStr = md ? md.m + '/' + md.d : '';
-    h += '<p class="sub">' + esc((a.station ? 'Salt Lake City' : 'Salt Lake City') + (a.date ? ', ' + weekday(a.date) : '')) + '</p>';
+    h += '<p class="sub">' + esc('Salt Lake City' + (a.date ? ', ' + weekday(a.date) : '') + (a.through ? ', through ' + a.through : '')) + '</p>';
     function yr(r) { return has(r) && isNum(r.value) ? whole(r.value) + (r.year ? ' in ' + esc(r.year) : '') : DASH; }
     var p = has(a.precip) ? a.precip : {};
     var day = p.day === 'T' ? 'Trace' : isNum(p.day) ? fixed(p.day, 2) + '"' : DASH;
@@ -403,7 +405,7 @@ footer p + p { margin-top: 6px; }
       '<tr><th scope="row">Record high (' + esc(mdStr) + ')</th><td>' + yr(a.record_high) + '</td></tr>' +
       '<tr><th scope="row">Record low (' + esc(mdStr) + ')</th><td>' + yr(a.record_low) + '</td></tr></tbody></table>' +
       '<table class="kv" aria-label="Precipitation"><thead><tr><th class="l" colspan="2" scope="colgroup">Precipitation</th></tr></thead><tbody>' +
-      '<tr><th scope="row">Yesterday</th><td>' + day + '</td></tr>' +
+      '<tr><th scope="row">' + esc(dayLabel(a.date) || 'Day') + '</th><td>' + day + '</td></tr>' +
       '<tr><th scope="row">Month to date (normal)</th><td>' + pn(p.month, p.month_normal) + '</td></tr>' +
       '<tr><th scope="row">Year to date (normal)</th><td>' + pn(p.year, p.year_normal) + '</td></tr></tbody></table>';
     $('s-almanac').innerHTML = h;
@@ -419,13 +421,14 @@ footer p + p { margin-top: 6px; }
     'hazardous': ['#7e0023', '#fff']
   };
   function renderAQ() {
-    var q = W.air_quality, h = head('h-aq', 'Air quality forecast', 'air_quality');
+    var q = W.air_quality, h = head('h-aq', 'Air quality forecast');
     if (!has(q)) {
       $('s-aq').innerHTML = h + '<div class="ph">Air quality forecasts will appear here once the AirNow connection is set up.</div>';
       return;
     }
     var areas = Array.isArray(q.areas) ? q.areas : [];
     if (!areas.length) { $('s-aq').innerHTML = h + NA; return; }
+    if (q.date) h += '<p class="sub">' + esc('Forecast for ' + weekday(q.date) + ', ' + apDate(q.date)) + '</p>';
     h += '<div class="aq">';
     areas.forEach(function (a) {
       var cat = String(a.category || '').trim(), c = AQI[cat.toLowerCase()] || ['var(--zebra)', 'var(--text)'];
@@ -492,7 +495,8 @@ footer p + p { margin-top: 6px; }
     var h = '<h2 id="h-sun">Sun and moon</h2>';
     try {
       if (typeof SunCalc === 'undefined') throw new Error('no SunCalc');
-      var todayStr = (W && ymd(W.today)) ? W.today : ymdOf(new Date());
+      var todayStr = editionDate();   // the edition date, never the visitor's clock
+      if (!todayStr) throw new Error('no edition date');
       var p0 = ymd(todayStr), p1 = nextDay(p0);
       var tomorrow = p1.y + '-' + (p1.m < 10 ? '0' : '') + p1.m + '-' + (p1.d < 10 ? '0' : '') + p1.d;
       function t(d) { return d ? apTimeRounded(d) : DASH; }
@@ -526,9 +530,10 @@ footer p + p { margin-top: 6px; }
     steady: ['Steady', '<rect x="1" y="5" width="10" height="2.200" rx="1"/>']
   };
   function renderRivers() {
-    var r = W.rivers, h = head('h-rivers', 'Utah rivers', 'rivers');
+    var r = W.rivers, h = head('h-rivers', 'Utah rivers');
     if (!Array.isArray(r) || !r.length) { $('s-rivers').innerHTML = h + NA; return; }
-    h += '<p class="sub">Gage height trend (24 hr) / flow (cubic ft./second)</p>' +
+    var at = W.updated && W.updated.rivers && parseTime(W.updated.rivers);
+    h += '<p class="sub">Gage height trend (24 hr) / flow (cubic ft./second)' + (at ? ', as of ' + esc(apTime(at) + ' ' + dayName(at)) : '') + '</p>' +
       '<table><thead><tr><th class="l" scope="col">River</th><th scope="col">Trend</th><th scope="col">Flow</th></tr></thead><tbody>';
     r.forEach(function (x) {
       var tr = TREND[x.trend], cell = tr ? '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">' + tr[1] + '</svg><span class="sr">' + tr[0] + '</span>' : '<span aria-hidden="true">' + DASH + '</span><span class="sr">Trend not available</span>';
@@ -536,28 +541,16 @@ footer p + p { margin-top: 6px; }
     });
     $('s-rivers').innerHTML = h + '</tbody></table>';
   }
-  var RES = ['deer-creek', 'flaming-gorge', 'jordanelle', 'lake-powell', 'pineview', 'rockport', 'strawberry'];
-  function renderRes(site) {
-    var h = '<h2 id="h-res">Reservoirs</h2>', list = site && Array.isArray(site.reservoirs) ? site.reservoirs : null;
-    var rows = [], latest = '', earliest = '';
-    if (list) {
-      RES.forEach(function (id) {
-        var r = null;
-        list.forEach(function (x) { if (x && x.id === id) r = x; });
-        if (!r) return;
-        var l = has(r.latest) ? r.latest : {};
-        rows.push({ name: String(r.name || id).replace(/\s+Reservoir\b/i, ''), pct: l.pct, date: l.date });
-        if (l.date && l.date > latest) latest = l.date;
-        if (l.date && (!earliest || l.date < earliest)) earliest = l.date;
-      });
-      rows.sort(function (a, b) { return a.name.localeCompare(b.name); });
-    }
+  function renderRes() {
+    var h = '<h2 id="h-res">Reservoirs</h2>', r = W.reservoirs, rows = has(r) && Array.isArray(r.items) ? r.items.filter(has) : [];
     if (!rows.length) { $('s-res').innerHTML = h + NA; return; }
+    rows = rows.slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
     h += '<table><thead><tr><th class="l" scope="col">Reservoir</th><th scope="col">Pct. of capacity</th></tr></thead><tbody>';
-    rows.forEach(function (r) {
-      h += '<tr><th scope="row">' + esc(r.name) + '</th><td>' + (isNum(r.pct) ? r.pct.toFixed(1) + '%' : DASH) + '</td></tr>';
+    rows.forEach(function (x) {
+      h += '<tr><th scope="row">' + esc(x.name || '') + '</th><td>' + (isNum(x.pct) ? x.pct.toFixed(1) + '%' : DASH) + '</td></tr>';
     });
-    h += '</tbody></table><p class="note">' + (latest ? 'Latest readings, ' + esc(earliest !== latest ? apDate(earliest) + ' to ' + apDate(latest) : apDate(latest)) + '. ' : '') + '<a href="../">Full details</a></p>';
+    var from = r.date_from, to = r.date_to, range = to ? (from && from !== to ? apDate(from) + ' to ' + apDate(to) : apDate(to)) : '';
+    h += '</tbody></table><p class="note">' + (range ? 'Latest readings, ' + esc(range) + '. ' : '') + '<a href="../">Full details</a></p>';
     $('s-res').innerHTML = h;
   }
   function renderPollen() {
@@ -590,7 +583,7 @@ footer p + p { margin-top: 6px; }
     return s;
   }
   function renderMap() {
-    var m = W.utah_map, h = head('h-map', 'Utah forecast', 'utah_map');
+    var m = W.utah_map, h = head('h-map', 'Utah forecast');
     var cities = has(m) && Array.isArray(m.cities) ? m.cities.filter(function (c) { return c && isNum(c.lat) && isNum(c.lon); }) : [];
     if (!cities.length) { $('s-map').innerHTML = h + NA; return; }
     var svg = '<svg class="map" viewBox="0 0 ' + VW + ' ' + VH + '" role="img" aria-labelledby="map-t"><title id="map-t">Map of Utah with today’s forecast high and low temperatures for ' + cities.length + ' cities</title>' +
@@ -653,8 +646,9 @@ footer p + p { margin-top: 6px; }
   /* ---------- Utah yesterday ---------- */
   function renderYday() {
     var y = W.utah_yesterday, wd = has(y) ? weekday(y.date) : '';
-    var h = head('h-yday', 'Utah' + (wd ? ' ' + wd : ''), 'utah_yesterday', 72);
+    var h = head('h-yday', 'Utah' + (wd ? ' ' + wd : ''));
     if (!has(y)) { $('s-yday').innerHTML = h + NA; return; }
+    if (y.through) h += '<p class="sub">' + esc('Through ' + y.through) + '</p>';
     function ex(o, f) { return has(o) && isNum(o.value) ? f(o.value) + (o.station ? ', ' + esc(o.station) : '') : DASH; }
     h += '<table class="kv"><tbody><tr><th scope="row">High</th><td>' + ex(y.high, whole) + '</td></tr>' +
       '<tr><th scope="row">Low</th><td>' + ex(y.low, whole) + '</td></tr>' +
@@ -667,7 +661,7 @@ footer p + p { margin-top: 6px; }
       });
       h += '</tbody></table>';
     }
-    h += '<p class="note">*In inches, 24 hours ending at each station’s observation time.</p>';
+    h += '<p class="note">*Precipitation in inches for the day shown; some stations report the 24 hours ending at their observation time.</p>';
     $('s-yday').innerHTML = h;
   }
 
@@ -696,14 +690,14 @@ footer p + p { margin-top: 6px; }
     return h + '</div>';
   }
   function renderCities(id, hid, title, key, extra) {
-    var s = W[key], h = head(hid, title, key);
+    var s = W[key], h = head(hid, title);
     if (!has(s) || !Array.isArray(s.cities) || !s.cities.length) { $(id).innerHTML = h + NA; return; }
     $(id).innerHTML = h + cityTables(s) + (extra || '');
   }
 
   /* ---------- ski resort snow forecast ---------- */
   function inSkiSeason() {
-    var p = ymd(W.today) || ymd(ymdOf(new Date()));
+    var p = ymd(editionDate());
     return !!p && (p.m >= 11 || p.m <= 4);   // Nov. 1 through April 30
   }
   function inches(v) {
@@ -715,7 +709,7 @@ footer p + p { margin-top: 6px; }
     var el = $('s-ski');
     if (!inSkiSeason()) { el.hidden = true; el.innerHTML = ''; return; }
     el.hidden = false;
-    var s = W.ski, h = head('h-ski', 'Ski snow forecast', 'ski');
+    var s = W.ski, h = head('h-ski', 'Ski snow forecast');
     if (!has(s) || !Array.isArray(s.resorts) || !s.resorts.length) { el.innerHTML = h + NA; return; }
     var days = Array.isArray(s.days) ? s.days : [];
     var rows = s.resorts.filter(has).slice().sort(function (a, b) {
@@ -735,16 +729,16 @@ footer p + p { margin-top: 6px; }
   }
 
   /* ---------- go ---------- */
-  function renderAll(site) {
-    renderHero(); renderAlmanac(); renderAQ(); renderSun(); renderRivers(); renderRes(site); renderPollen(); renderMap(); renderYday();
+  function renderAll() {
+    renderHero(); renderAlmanac(); renderAQ(); renderSun(); renderRivers(); renderRes(); renderPollen(); renderMap(); renderYday();
     renderCities('s-ext', 'h-ext', 'Extended Utah forecast', 'utah_extended');
     renderSki();
     renderCities('s-nation', 'h-nation', 'The nation', 'nation');
     renderCities('s-world', 'h-world', 'The world', 'world',
       '<p class="note">World forecasts: MET Norway, CC BY 4.0.</p>' +
       '<p class="key"><b>Weather (W):</b> s-sunny, pc-partly cloudy, c-cloudy, sh-showers, t-thunderstorms, r-rain, sf-snow flurries, sn-snow, i-ice.</p>');
-    var g = W.generated && parseTime(W.generated);
-    $('updated').textContent = g ? 'Updated ' + stamp(g) + ' ' + tzName(g) : '';
+    var pr = W.edition && parseTime(W.edition.prepared), ed = editionDate();
+    $('prepared').textContent = pr && ed ? 'Prepared ' + apTime(pr) + ' ' + dayName(pr) + ', ' + apDate(ymdOf(pr)) + ' for the ' + weekday(ed) + ' edition.' : '';
     $('main').hidden = false; $('footer').hidden = false;
     placeLabels2(); // labels are measured once the page is visible
   }
@@ -761,19 +755,16 @@ footer p + p { margin-top: 6px; }
       return r.json();
     });
   }
-  Promise.all([
-    getJSON('../data/weather.json').then(function (d) { return { ok: true, d: d }; }, function () { return { ok: false }; }),
-    getJSON('../data/site.json').then(function (d) { return d; }, function () { return null; })
-  ]).then(function (res) {
+  getJSON('../data/weather.json').then(function (d) { return { ok: true, d: d }; }, function () { return { ok: false }; }).then(function (res) {
     $('hero-load').remove && $('hero-load').remove();
-    if (!res[0].ok || !has(res[0].d)) {
+    if (!res.ok || !has(res.d)) {
       var m = $('msg');
       m.textContent = 'The weather data could not be loaded right now. Please try again in a few minutes.';
       m.hidden = false;
       return;
     }
-    W = res[0].d;
-    try { renderAll(res[1]); }
+    W = res.d;
+    try { renderAll(); }
     catch (e) { var m2 = $('msg'); m2.textContent = 'Something went wrong showing the weather page.'; m2.hidden = false; if (window.console) console.error(e); }
   });
 })();
