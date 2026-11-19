@@ -1,0 +1,59 @@
+name: Update reservoir data
+
+on:
+  schedule:
+    - cron: "23 13 * * *"
+    - cron: "23 19 * * *"
+    - cron: "23 1 * * *"
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: Rebuild the full history from scratch
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run tests
+        run: |
+          pip install pytest
+          python -m pytest -q
+
+      - name: Collect data
+        env:
+          BACKFILL: ${{ inputs.backfill }}
+        run: |
+          if [ "$BACKFILL" = "true" ]; then
+            python collect.py --backfill
+          else
+            python collect.py
+          fi
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data
+          if git diff --cached --quiet; then
+            echo "No data changes"
+            exit 0
+          fi
+          git commit -m "Reservoir data $(date -u +%F)"
+          git pull --rebase
+          git push

@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Utah reservoir levels</title>
+<meta name="description" content="How full are Utah's ten largest reservoirs? Daily storage readings, compared with last week, last year and the 1991–2020 typical level.">
+<meta name="color-scheme" content="light dark">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7;
+  --surface: #fcfcfb;
+  --text: #0b0b0b;
+  --text-2: #52514e;
+  --muted: #898781;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --border: rgba(11,11,11,0.10);
+  --series: #2a78d6;
+  --track: #cde2fb;
+  --link: #184f95;
+  --focus: #2a78d6;
+  --badge-bg: #eceae4;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface: #1a1a19;
+    --text: #f0efec;
+    --text-2: #c3c2b7;
+    --muted: #898781;
+    --grid: #2c2c2a;
+    --axis: #383835;
+    --border: rgba(255,255,255,0.10);
+    --series: #3987e5;
+    --track: #104281;
+    --link: #86b6ef;
+    --focus: #6da7ec;
+    --badge-bg: #2c2c2a;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d;
+  --surface: #1a1a19;
+  --text: #f0efec;
+  --text-2: #c3c2b7;
+  --muted: #898781;
+  --grid: #2c2c2a;
+  --axis: #383835;
+  --border: rgba(255,255,255,0.10);
+  --series: #3987e5;
+  --track: #104281;
+  --link: #86b6ef;
+  --focus: #6da7ec;
+  --badge-bg: #2c2c2a;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 16px 48px; }
+a { color: var(--link); text-underline-offset: 2px; }
+a:focus-visible, button:focus-visible, summary:focus-visible, svg.chart:focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px;
+}
+h1, h2, h3, p { margin: 0; }
+.num { font-variant-numeric: tabular-nums; }
+
+header.top { padding: 32px 0 8px; }
+h1 { font-size: clamp(28px, 5vw, 40px); line-height: 1.1; font-weight: 700; letter-spacing: -0.01em; }
+.dek { margin-top: 8px; font-size: 18px; color: var(--text-2); max-width: 46em; }
+.asof { margin-top: 12px; font-weight: 600; }
+.lag { margin-top: 2px; color: var(--text-2); font-size: 14px; max-width: 46em; }
+
+.tiles { display: grid; gap: 16px; grid-template-columns: 1fr; margin-top: 24px; }
+@media (min-width: 720px) { .tiles { grid-template-columns: 1fr 1fr; } }
+.tile, .card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.tile { padding: 16px 20px; }
+.tile h2 { font-size: 14px; font-weight: 600; color: var(--text-2); }
+.tile .big { font-size: 40px; line-height: 1.15; font-weight: 700; margin-top: 4px; letter-spacing: -0.01em; }
+.tile .sub { color: var(--text-2); font-size: 14px; margin-top: 2px; }
+.tile .delta { margin-top: 8px; font-size: 14px; }
+.note { margin-top: 12px; font-size: 14px; color: var(--text-2); max-width: 60em; }
+
+.filters { margin: 32px 0 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.filters .lbl { font-size: 14px; font-weight: 600; color: var(--text-2); }
+.seg { display: inline-flex; border: 1px solid var(--axis); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button {
+  font: inherit; font-size: 14px; padding: 6px 14px; min-height: 36px;
+  background: transparent; color: var(--text-2); border: 0; cursor: pointer;
+}
+.seg button + button { border-left: 1px solid var(--axis); }
+.seg button:hover { background: var(--badge-bg); }
+.seg button[aria-pressed="true"] { background: var(--series); color: #fff; font-weight: 600; }
+.seg button:focus-visible { outline-offset: -2px; }
+
+.grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1560px) {
+  .wrap { max-width: 1520px; }
+  .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.card { padding: 16px 16px 12px; display: flex; flex-direction: column; min-width: 0; }
+.card h3 { font-size: 18px; line-height: 1.25; font-weight: 700; }
+.card .loc { font-size: 14px; color: var(--text-2); }
+.card .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.badge { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--badge-bg); color: var(--text); border: 1px solid var(--axis); white-space: nowrap; }
+.fig { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.fig .pct { font-size: 32px; line-height: 1.1; font-weight: 700; letter-spacing: -0.01em; }
+.fig .pct small { font-size: 16px; font-weight: 600; color: var(--text-2); margin-left: 2px; }
+.fig .af { font-size: 14px; color: var(--text-2); }
+.when { font-size: 13px; color: var(--text-2); }
+
+.meter { position: relative; margin-top: 12px; height: 8px; background: var(--track); border-radius: 4px; }
+.meter .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--series); border-radius: 4px; min-width: 3px; }
+.meter .tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); border-radius: 1px; box-shadow: 0 0 0 1px var(--surface); }
+.meterlbl { position: relative; height: 20px; font-size: 12px; color: var(--text-2); margin-top: 6px; }
+.meterlbl span { position: absolute; top: 0; white-space: nowrap; }
+.meterlbl .e0 { left: 0; } .meterlbl .e1 { right: 0; }
+
+.changes { margin: 4px 0 0; padding: 0; list-style: none; font-size: 14px; }
+.changes li { padding: 2px 0; color: var(--text-2); }
+.changes b { color: var(--text); font-weight: 600; }
+
+.chartwrap { position: relative; margin-top: 8px; }
+svg.chart { display: block; width: 100%; height: auto; touch-action: pan-y; overflow: visible; }
+svg.chart text { font: 11px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--text-2); }
+.tip {
+  position: absolute; top: 0; pointer-events: none; z-index: 2;
+  background: var(--surface); border: 1px solid var(--axis); border-radius: 6px;
+  padding: 8px 10px; font-size: 12px; line-height: 1.35; min-width: 150px; max-width: 220px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+}
+.tip[hidden] { display: none; }
+.tip .d { color: var(--text-2); margin-bottom: 4px; }
+.tip .r { display: flex; align-items: baseline; gap: 6px; }
+.tip .r svg { flex: none; width: 14px; height: 6px; overflow: visible; }
+.tip .v { font-weight: 700; font-size: 14px; color: var(--text); }
+.tip .l { color: var(--text-2); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend svg { width: 18px; height: 6px; overflow: visible; }
+.cardfoot { margin-top: 8px; font-size: 13px; }
+.chartwrap.nochart { color: var(--text-2); font-size: 14px; padding: 12px 0; }
+
+section.block { margin-top: 40px; }
+section.block > h2 { font-size: 22px; margin-bottom: 8px; }
+details.tablewrap { margin-top: 32px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0 16px; }
+details.tablewrap summary { cursor: pointer; font-weight: 600; padding: 12px 0; }
+.scroll { overflow-x: auto; padding-bottom: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { padding: 6px 12px 6px 0; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th.t, td.t { text-align: left; }
+thead th { font-weight: 600; color: var(--text-2); vertical-align: bottom; }
+tbody th { font-weight: 600; }
+caption { text-align: left; color: var(--text-2); font-size: 13px; padding-bottom: 8px; }
+
+.flags { margin-top: 24px; padding: 12px 16px; border: 1px solid var(--axis); border-left-width: 4px; border-radius: 6px; background: var(--surface); font-size: 14px; }
+.flags h2 { font-size: 16px; margin-bottom: 4px; }
+.flags ul { margin: 4px 0 0; padding-left: 20px; }
+
+.meth p { margin: 0 0 12px; max-width: 46em; color: var(--text); }
+.meth ul { margin: 0 0 12px; padding-left: 20px; max-width: 46em; }
+.meth li { margin-bottom: 6px; }
+#error { margin-top: 24px; padding: 16px; border: 1px solid var(--axis); border-radius: 8px; background: var(--surface); }
+#loading { margin-top: 24px; color: var(--text-2); }
+footer { margin-top: 32px; font-size: 13px; color: var(--text-2); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) { .grid { transition: opacity .15s; } }
+.grid.busy { opacity: .6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Utah reservoir levels</h1>
+    <p class="dek">How full are the state's ten largest reservoirs, and how does that compare with last week, last year and a typical year?</p>
+    <p class="asof">Latest reading: <span id="asof" class="num">loading…</span></p>
+    <p class="lag">Readings are published daily and typically lag one to two days. Two reservoirs, Bear Lake and Sevier Bridge, report only monthly figures.</p>
+  </header>
+
+  <div id="loading" role="status">Loading reservoir data…</div>
+  <div id="error" role="alert" hidden></div>
+
+  <main id="main" hidden>
+    <section aria-labelledby="tiles-h">
+      <h2 id="tiles-h" class="sr">Combined storage</h2>
+      <div class="tiles" id="tiles"></div>
+      <p class="note">Both figures are shown because Lake Powell alone holds more water than the other nine reservoirs combined, and it is shared with Arizona and managed largely for the Colorado River system. Leaving it out gives a clearer picture of reservoirs that mostly serve Utah.</p>
+    </section>
+
+    <div class="filters" role="group" aria-labelledby="range-lbl">
+      <span class="lbl" id="range-lbl">Time range for charts</span>
+      <div class="seg">
+        <button type="button" data-range="1" aria-pressed="false">1 year</button>
+        <button type="button" data-range="5" aria-pressed="true">5 years</button>
+      </div>
+    </div>
+
+    <section aria-labelledby="cards-h">
+      <h2 id="cards-h" class="sr">Reservoirs</h2>
+      <div class="grid" id="grid"></div>
+    </section>
+
+    <details class="tablewrap">
+      <summary>View as table</summary>
+      <div class="scroll" id="tablehost"></div>
+    </details>
+
+    <div id="flags"></div>
+
+    <section class="block meth" aria-labelledby="meth-h">
+      <h2 id="meth-h">Methodology and sources</h2>
+      <p>Figures are the amount of water in storage, in acre-feet, reported by the Bureau of Reclamation and published by the USDA Natural Resources Conservation Service (NRCS) in its Air and Water Database. An acre-foot is the volume of water that covers an acre to a depth of one foot, about 325,851 gallons.</p>
+      <p>Percent full is storage divided by the capacity NRCS lists for each reservoir. Lake Powell's 23,314,000 acre-feet is its live capacity. Other published capacities, up to about 26.2 million acre-feet when dead pool is counted, would give a lower percentage.</p>
+      <ul>
+        <li><strong>Typical</strong> is the median storage for that calendar date over 1991–2020, smoothed with a 15-day average, shown as a dashed line on each chart and a tick on each meter.</li>
+        <li><strong>Bear Lake and Sevier Bridge</strong> are end-of-month figures because no daily feed is published. Their charts show monthly points.</li>
+        <li><strong>Lake Powell, Flaming Gorge and Bear Lake</strong> extend into neighboring states. The figures cover the whole reservoir, not only the Utah share.</li>
+        <li><strong>Updates.</strong> The data is refreshed automatically several times a day. Each change is recorded in the <a href="https://github.com/jzselby/utah-reservoirs">public GitHub repository</a>.</li>
+      </ul>
+      <p>Sources: <a href="https://wcc.sc.egov.usda.gov/awdbRestApi/swagger-ui/index.html">USDA NRCS Air and Water Database (AWDB) REST API</a> and <a href="https://www.usbr.gov/uc/water/hydrodata/reservoir_data/site_map.html">Bureau of Reclamation reservoir data</a>.</p>
+    </section>
+  </main>
+  <footer>Utah reservoir levels. Not an official forecast or advisory.</footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var NS = 'http://www.w3.org/2000/svg';
+  var MONTHS = ['Jan.', 'Feb.', 'March', 'April', 'May', 'June', 'July', 'Aug.', 'Sept.', 'Oct.', 'Nov.', 'Dec.'];
+  var MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var DAY = 864e5;
+  var MINUS = '−';
+  var state = { data: null, range: 5, charts: [] };
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function svgEl(tag, attrs) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+
+  // ---- formatting -------------------------------------------------------
+  function isoToUTC(s) {
+    var p = s.split('-');
+    return Date.UTC(+p[0], +p[1] - 1, +p[2]);
+  }
+  function fmtDate(t) {
+    if (typeof t === 'string') t = isoToUTC(t);
+    var d = new Date(t);
+    return MONTHS[d.getUTCMonth()] + ' ' + d.getUTCDate() + ', ' + d.getUTCFullYear();
+  }
+  function fmtInt(n) { return Math.round(n).toLocaleString('en-US'); }
+  function fmtPct(p) { return p.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%'; }
+  function fmtPts(x) { return Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+  function signed(n) { return (n > 0 ? '+' : n < 0 ? MINUS : '') + fmtInt(Math.abs(n)); }
+  function isNum(v) { return typeof v === 'number' && isFinite(v); }
+
+  // Change phrase: "Up 0.4 percentage points (+12,345 acre-feet)"
+  function changePhrase(now, then) {
+    var dp = Math.round((now.pct - then.pct) * 10) / 10;
+    var da = now.storage_af - then.storage_af;
+    if (dp === 0 && da === 0) return 'Unchanged';
+    var word = dp > 0 ? 'Up' : dp < 0 ? 'Down' : (da > 0 ? 'Up' : 'Down');
+    var pts = dp === 0 ? 'less than 0.1' : fmtPts(dp);
+    return word + ' ' + pts + ' percentage point' + (pts === '1.0' ? '' : 's') + ' (' + signed(da) + ' acre-feet)';
+  }
+
+  // ---- series helpers ---------------------------------------------------
+  function seriesDates(s) {
+    var n = s.values.length, out = new Array(n), p;
+    if (s.step === 'month') {
+      p = s.start.split('-');
+      var y = +p[0], m = +p[1] - 1;
+      for (var i = 0; i < n; i++) out[i] = Date.UTC(y, m + i + 1, 0); // end of month
+    } else {
+      var t0 = isoToUTC(s.start);
+      for (var j = 0; j < n; j++) out[j] = t0 + j * DAY;
+    }
+    return out;
+  }
+
+  // ---- tiles ------------------------------------------------------------
+  function renderTiles(d) {
+    var host = $('tiles');
+    host.textContent = '';
+    [['Ten largest reservoirs combined', d.totals.all], ['Nine reservoirs excluding Lake Powell', d.totals.ex_powell]].forEach(function (x) {
+      var t = x[1], tile = el('div', 'tile');
+      tile.appendChild(el('h3', null, x[0])).style.cssText = 'font-size:14px;font-weight:600;color:var(--text-2)';
+      var big = el('div', 'big num', t && isNum(t.pct) ? fmtPct(t.pct) + ' full' : 'Not available');
+      big.style.fontVariantNumeric = 'normal';
+      tile.appendChild(big);
+      if (t && isNum(t.storage_af)) tile.appendChild(el('div', 'sub num', fmtInt(t.storage_af) + ' of ' + fmtInt(t.capacity_af) + ' acre-feet'));
+      var dl = el('div', 'delta');
+      if (t && isNum(t.year_ago_pct)) {
+        var dp = Math.round((t.pct - t.year_ago_pct) * 10) / 10;
+        var txt = dp === 0 ? 'Unchanged from a year ago' : (dp > 0 ? 'Up ' : 'Down ') + fmtPts(dp) + ' percentage point' + (fmtPts(dp) === '1.0' ? '' : 's') + ' from a year ago';
+        var b = el('b', null, txt);
+        dl.appendChild(b);
+        dl.appendChild(document.createTextNode(' (' + fmtPct(t.year_ago_pct) + ' then)'));
+      } else {
+        dl.textContent = 'Year-ago comparison not available';
+        dl.style.color = 'var(--text-2)';
+      }
+      tile.appendChild(dl);
+      host.appendChild(tile);
+    });
+  }
+
+  // ---- cards ------------------------------------------------------------
+  function legendKey(dashed) {
+    var s = svgEl('svg', { viewBox: '0 0 18 6', 'aria-hidden': 'true' });
+    var l = svgEl('line', { x1: 0, x2: 18, y1: 3, y2: 3, 'stroke-width': dashed ? 1.5 : 2, 'stroke-linecap': 'round' });
+    l.setAttribute('stroke', dashed ? 'var(--text-2)' : 'var(--series)');
+    if (dashed) l.setAttribute('stroke-dasharray', '4 3');
+    s.appendChild(l);
+    return s;
+  }
+
+  function renderCard(r, idx) {
+    var card = el('article', 'card');
+    var monthly = r.cadence === 'monthly';
+    var head = el('div', 'head');
+    var ttl = el('div');
+    ttl.appendChild(el('h3', null, r.name));
+    ttl.appendChild(el('div', 'loc', r.location || ''));
+    head.appendChild(ttl);
+    var badges = el('div', 'badges');
+    if (monthly) badges.appendChild(el('span', 'badge', 'Monthly figure'));
+    if (r.stale) badges.appendChild(el('span', 'badge', 'Reading delayed'));
+    if (badges.children.length) head.appendChild(badges);
+    card.appendChild(head);
+
+    var L = r.latest;
+    if (!L || !isNum(L.pct)) {
+      card.appendChild(el('p', 'when', 'No current reading available.'));
+      return card;
+    }
+    var fig = el('div', 'fig');
+    var pct = el('div', 'pct');
+    pct.appendChild(document.createTextNode(L.pct.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })));
+    pct.appendChild(el('small', null, '% full'));
+    fig.appendChild(pct);
+    fig.appendChild(el('div', 'af num', fmtInt(L.storage_af) + ' of ' + fmtInt(r.capacity_af) + ' acre-feet'));
+    card.appendChild(fig);
+    card.appendChild(el('div', 'when num', (monthly ? 'End-of-month figure for ' : 'Reading for ') + fmtDate(L.date)));
+
+    // meter
+    var typ = r.typical && isNum(r.typical.pct) ? r.typical.pct : null;
+    var meter = el('div', 'meter');
+    meter.setAttribute('role', 'meter');
+    meter.setAttribute('aria-valuemin', '0');
+    meter.setAttribute('aria-valuemax', '100');
+    meter.setAttribute('aria-valuenow', String(L.pct));
+    meter.setAttribute('aria-valuetext', fmtPct(L.pct) + ' of capacity' + (typ != null ? '; typical for this date is ' + fmtPct(typ) : ''));
+    meter.setAttribute('aria-label', r.name + ' storage as percent of capacity');
+    var fill = el('div', 'fill');
+    fill.style.width = Math.max(0, Math.min(100, L.pct)) + '%';
+    meter.appendChild(fill);
+    if (typ != null) {
+      var tick = el('div', 'tick');
+      tick.style.left = Math.max(0, Math.min(100, typ)) + '%';
+      meter.appendChild(tick);
+    }
+    card.appendChild(meter);
+    var ml = el('div', 'meterlbl');
+    var e0 = el('span', 'e0 num', '0%'), e1 = el('span', 'e1 num', '100%');
+    ml.appendChild(e0); ml.appendChild(e1);
+    if (typ != null) {
+      var tl = el('span', 'num', 'Typical ' + fmtPct(typ));
+      tl.style.left = Math.max(0, Math.min(100, typ)) + '%';
+      var tx = typ < 20 ? '0' : typ > 80 ? '-100%' : '-50%';
+      // keep clear of the 0% / 100% end labels
+      if (typ < 20) { tl.style.left = Math.max(typ, 0) + '%'; tl.style.marginLeft = typ < 6 ? '28px' : '0'; tx = '-50%'; if (typ < 14) tx = '0'; }
+      if (typ > 80) { tx = typ > 94 ? '-100%' : '-50%'; if (typ > 94) tl.style.marginLeft = '-32px'; }
+      tl.style.transform = 'translateX(' + tx + ')';
+      ml.appendChild(tl);
+    }
+    card.appendChild(ml);
+
+    // changes
+    var ul = el('ul', 'changes');
+    if (!monthly) {
+      var li = el('li');
+      li.appendChild(document.createTextNode('vs. a week ago: '));
+      if (r.week_ago && isNum(r.week_ago.pct)) li.appendChild(el('b', 'num', changePhrase(L, r.week_ago)));
+      else li.appendChild(document.createTextNode('not available'));
+      ul.appendChild(li);
+    }
+    var li2 = el('li');
+    li2.appendChild(document.createTextNode('vs. a year ago: '));
+    if (r.year_ago && isNum(r.year_ago.pct)) li2.appendChild(el('b', 'num', changePhrase(L, r.year_ago)));
+    else li2.appendChild(document.createTextNode('not available'));
+    ul.appendChild(li2);
+    card.appendChild(ul);
+
+    // chart
+    var cw = el('div', 'chartwrap');
+    card.appendChild(cw);
+    var legend = el('div', 'legend');
+    var a = el('span'); a.appendChild(legendKey(false)); a.appendChild(document.createTextNode('Storage, percent full'));
+    legend.appendChild(a);
+    if (r.typical_series) {
+      var b = el('span'); b.appendChild(legendKey(true)); b.appendChild(document.createTextNode('Typical for the date (1991–2020 median)'));
+      legend.appendChild(b);
+    }
+    card.appendChild(legend);
+
+    var foot = el('div', 'cardfoot');
+    var a1 = el('a', null, 'Full history (JSON)');
+    a1.href = 'data/history/' + encodeURIComponent(r.id) + '.json';
+    foot.appendChild(a1);
+    if (r.source && r.source.url && /^https?:\/\//.test(r.source.url)) {
+      foot.appendChild(document.createTextNode(' · Source: '));
+      var a2 = el('a', null, r.source.name || 'source');
+      a2.href = r.source.url;
+      foot.appendChild(a2);
+    }
+    card.appendChild(foot);
+
+    state.charts.push({ r: r, host: cw });
+    return card;
+  }
+
+  // ---- chart ------------------------------------------------------------
+  var H = 190, M = { t: 8, r: 14, b: 22, l: 38 };
+
+  function drawChart(c) {
+    var r = c.r, host = c.host;
+    host.textContent = '';
+    host.classList.remove('nochart');
+    var ser = r.series;
+    if (!ser || !ser.values || !ser.values.length) {
+      host.classList.add('nochart');
+      host.textContent = 'Chart data not available.';
+      return;
+    }
+    var W = Math.max(240, Math.floor(host.clientWidth || host.parentNode.clientWidth || 300));
+    var cap = r.capacity_af;
+    var dates = seriesDates(ser);
+    var tvals = r.typical_series && r.typical_series.values && r.typical_series.values.length === ser.values.length ? r.typical_series.values : null;
+    var tEnd = dates[dates.length - 1];
+    var t0 = state.range === 1 ? tEnd - 365 * DAY : dates[0];
+    var first = 0;
+    while (first < dates.length - 1 && dates[first] < t0) first++;
+    var monthly = r.cadence === 'monthly' || ser.step === 'month';
+    var iw = W - M.l - M.r, ih = H - M.t - M.b;
+    function X(t) { return M.l + (t - t0) / (tEnd - t0 || 1) * iw; }
+    function Y(p) { return M.t + (1 - p / 100) * ih; }
+
+    var svg = svgEl('svg', { 'class': 'chart', viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, role: 'img', tabindex: '0' });
+    var latestIdx = -1;
+    for (var k = ser.values.length - 1; k >= 0; k--) if (isNum(ser.values[k])) { latestIdx = k; break; }
+    var label = 'Line chart of percent full for ' + r.name + ' over the past ' + (state.range === 1 ? 'year' : 'five years') + '.';
+    if (latestIdx >= 0) {
+      label += ' Latest ' + fmtPct(ser.values[latestIdx] / cap * 100) + ' on ' + fmtDate(dates[latestIdx]);
+      if (tvals && isNum(tvals[latestIdx])) label += '; typical for that date ' + fmtPct(tvals[latestIdx] / cap * 100);
+      label += '.';
+    }
+    label += ' Use left and right arrow keys to read values.';
+    svg.setAttribute('aria-label', label);
+
+    // grid + y ticks
+    [0, 25, 50, 75, 100].forEach(function (p) {
+      var y = Y(p);
+      svg.appendChild(svgEl('line', { x1: M.l, x2: W - M.r, y1: y, y2: y, stroke: p === 0 ? 'var(--axis)' : 'var(--grid)', 'stroke-width': 1 }));
+      var t = svgEl('text', { x: M.l - 6, y: y + 4, 'text-anchor': 'end' });
+      t.textContent = p + '%';
+      svg.appendChild(t);
+    });
+    // x ticks
+    var step = state.range === 1 ? 3 : 12;
+    var d0 = new Date(t0), ty = d0.getUTCFullYear(), tm = d0.getUTCMonth();
+    if (state.range === 1) { tm = Math.ceil((tm + (d0.getUTCDate() > 1 ? 1 : 0)) / step) * step; }
+    else { tm = d0.getUTCDate() > 1 || tm > 0 ? 12 : 0; }
+    var lastLabelX = -1e9;
+    for (var guard = 0; guard < 40; guard++) {
+      var tt = Date.UTC(ty, tm + guard * step, 1);
+      if (tt > tEnd) break;
+      var x = X(tt);
+      if (x < M.l + 8 || x > W - M.r - 14) continue;
+      svg.appendChild(svgEl('line', { x1: x, x2: x, y1: M.t + ih, y2: M.t + ih + 4, stroke: 'var(--axis)' }));
+      var dd = new Date(tt);
+      var txt = state.range === 5 ? String(dd.getUTCFullYear()) : (dd.getUTCMonth() === 0 ? String(dd.getUTCFullYear()) : MON3[dd.getUTCMonth()]);
+      if (x - lastLabelX < 34) continue;
+      lastLabelX = x;
+      var xt = svgEl('text', { x: x, y: H - 6, 'text-anchor': 'middle' });
+      xt.textContent = txt;
+      svg.appendChild(xt);
+    }
+
+    // typical line (dashed, secondary gray) - break at nulls
+    function segs(vals, from) {
+      var out = [], cur = [];
+      for (var i = from; i < vals.length; i++) {
+        if (isNum(vals[i])) cur.push(i);
+        else if (cur.length) { out.push(cur); cur = []; }
+      }
+      if (cur.length) out.push(cur);
+      return out;
+    }
+    function pathFor(idxs, vals) {
+      return idxs.map(function (i, n) { return (n ? 'L' : 'M') + X(dates[i]).toFixed(1) + ' ' + Y(Math.max(0, Math.min(100, vals[i] / cap * 100))).toFixed(1); }).join('');
+    }
+    if (tvals) {
+      segs(tvals, first).forEach(function (s) {
+        if (s.length < 2) return;
+        svg.appendChild(svgEl('path', { d: pathFor(s, tvals), fill: 'none', stroke: 'var(--text-2)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4', 'stroke-linejoin': 'round' }));
+      });
+    }
+    // series line
+    var sg = segs(ser.values, first);
+    sg.forEach(function (s) {
+      if (s.length === 1) {
+        svg.appendChild(svgEl('circle', { cx: X(dates[s[0]]), cy: Y(ser.values[s[0]] / cap * 100), r: 4, fill: 'var(--series)', stroke: 'var(--surface)', 'stroke-width': 2 }));
+        return;
+      }
+      svg.appendChild(svgEl('path', { d: pathFor(s, ser.values), fill: 'none', stroke: 'var(--series)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    });
+    // markers
+    if (monthly) {
+      for (var i = first; i < ser.values.length; i++) {
+        if (!isNum(ser.values[i])) continue;
+        if (state.range === 5 && i !== latestIdx && sg.some(function (s) { return s.length === 1 && s[0] === i; })) continue;
+        svg.appendChild(svgEl('circle', { cx: X(dates[i]), cy: Y(ser.values[i] / cap * 100), r: state.range === 1 ? 4 : 3, fill: 'var(--series)', stroke: 'var(--surface)', 'stroke-width': 2 }));
+      }
+    } else if (latestIdx >= first) {
+      svg.appendChild(svgEl('circle', { cx: X(dates[latestIdx]), cy: Y(ser.values[latestIdx] / cap * 100), r: 4, fill: 'var(--series)', stroke: 'var(--surface)', 'stroke-width': 2 }));
+    }
+
+    // hover layer
+    var cross = svgEl('line', { y1: M.t, y2: M.t + ih, stroke: 'var(--text-2)', 'stroke-width': 1, visibility: 'hidden' });
+    var dot = svgEl('circle', { r: 4, fill: 'var(--series)', stroke: 'var(--surface)', 'stroke-width': 2, visibility: 'hidden' });
+    svg.appendChild(cross); svg.appendChild(dot);
+    host.appendChild(svg);
+
+    var tip = el('div', 'tip');
+    tip.hidden = true;
+    var tipD = el('div', 'd num'), row1 = el('div', 'r'), row2 = el('div', 'r'), row3 = el('div', 'r');
+    row1.appendChild(legendKey(false)); var v1 = el('span', 'v num'); row1.appendChild(v1); row1.appendChild(el('span', 'l', 'full'));
+    var af1 = el('div', 'l num');
+    var tv = el('span', 'v num'); tv.style.fontSize = '13px'; tv.style.fontWeight = '600';
+    row2.appendChild(legendKey(true)); row2.appendChild(tv); row2.appendChild(el('span', 'l', 'typical'));
+    tip.appendChild(tipD); tip.appendChild(row1); tip.appendChild(af1);
+    if (tvals) tip.appendChild(row2);
+    host.appendChild(tip);
+
+    var cur = -1;
+    function candidates() {
+      var o = [];
+      for (var i = first; i < ser.values.length; i++) if (isNum(ser.values[i])) o.push(i);
+      return o;
+    }
+    var cand = candidates();
+    function show(i) {
+      cur = i;
+      var x = X(dates[i]), pv = ser.values[i] / cap * 100;
+      cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible');
+      dot.setAttribute('cx', x); dot.setAttribute('cy', Y(Math.max(0, Math.min(100, pv)))); dot.setAttribute('visibility', 'visible');
+      tipD.textContent = fmtDate(dates[i]) + (monthly ? ' (end of month)' : '');
+      v1.textContent = fmtPct(pv);
+      af1.textContent = fmtInt(ser.values[i]) + ' acre-feet';
+      if (tvals) {
+        if (isNum(tvals[i])) tv.textContent = fmtPct(tvals[i] / cap * 100) + ' (' + fmtInt(tvals[i]) + ' af)';
+        else tv.textContent = 'n/a';
+      }
+      tip.hidden = false;
+      var tw = tip.offsetWidth, scale = host.clientWidth / W;
+      var left = x * scale + 12;
+      if (left + tw > host.clientWidth) left = x * scale - tw - 12;
+      tip.style.left = Math.max(0, left) + 'px';
+      tip.style.top = (M.t + 4) + 'px';
+    }
+    function hide() {
+      cur = -1;
+      cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden');
+      tip.hidden = true;
+    }
+    function nearest(clientX) {
+      var rect = svg.getBoundingClientRect();
+      var px = (clientX - rect.left) * (W / rect.width);
+      var best = -1, bd = 1e9;
+      for (var n = 0; n < cand.length; n++) {
+        var dx = Math.abs(X(dates[cand[n]]) - px);
+        if (dx < bd) { bd = dx; best = cand[n]; }
+      }
+      return best;
+    }
+    svg.addEventListener('pointermove', function (e) { var i = nearest(e.clientX); if (i >= 0) show(i); });
+    svg.addEventListener('pointerdown', function (e) { var i = nearest(e.clientX); if (i >= 0) show(i); });
+    svg.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse' && document.activeElement !== svg) hide(); });
+    svg.addEventListener('blur', hide);
+    svg.addEventListener('keydown', function (e) {
+      if (!cand.length) return;
+      var pos = cand.indexOf(cur);
+      if (e.key === 'ArrowLeft') pos = pos < 0 ? cand.length - 1 : Math.max(0, pos - 1);
+      else if (e.key === 'ArrowRight') pos = pos < 0 ? cand.length - 1 : Math.min(cand.length - 1, pos + 1);
+      else if (e.key === 'Home') pos = 0;
+      else if (e.key === 'End') pos = cand.length - 1;
+      else if (e.key === 'Escape') { hide(); return; }
+      else return;
+      e.preventDefault();
+      show(cand[pos]);
+    });
+    c.hide = hide;
+  }
+
+  function drawAll() { state.charts.forEach(drawChart); }
+
+  // ---- table ------------------------------------------------------------
+  function renderTable(d) {
+    var host = $('tablehost');
+    host.textContent = '';
+    var t = el('table');
+    t.appendChild(el('caption', null, 'Readings as of ' + fmtDate(d.generated) + '. Acre-feet (af). Percentages are of capacity.'));
+    var cols = ['Reservoir', 'Location', 'Capacity (af)', 'Stored (af)', 'Percent full', 'Reading date', 'Week ago', 'Year ago', 'Typical for date', 'Update'];
+    var thead = el('thead'), hr = el('tr');
+    cols.forEach(function (c, i) { var th = el('th', i === 1 || i === 9 ? 't' : null, c); th.scope = 'col'; hr.appendChild(th); });
+    thead.appendChild(hr); t.appendChild(thead);
+    var tb = el('tbody');
+    d.reservoirs.forEach(function (r) {
+      var tr = el('tr'), L = r.latest || {};
+      var th = el('th', null, r.name); th.scope = 'row'; tr.appendChild(th);
+      tr.appendChild(el('td', 't', r.location || ''));
+      tr.appendChild(el('td', 'num', fmtInt(r.capacity_af)));
+      tr.appendChild(el('td', 'num', isNum(L.storage_af) ? fmtInt(L.storage_af) : 'n/a'));
+      tr.appendChild(el('td', 'num', isNum(L.pct) ? fmtPct(L.pct) : 'n/a'));
+      tr.appendChild(el('td', 'num', L.date ? fmtDate(L.date) : 'n/a'));
+      function cmp(x) { return x && isNum(x.pct) ? fmtPct(x.pct) + ' (' + fmtInt(x.storage_af) + ')' : (x === null && r.cadence === 'monthly' && x === r.week_ago ? 'n/a (monthly)' : 'n/a'); }
+      tr.appendChild(el('td', 'num', r.cadence === 'monthly' ? 'n/a (monthly)' : cmp(r.week_ago)));
+      tr.appendChild(el('td', 'num', cmp(r.year_ago)));
+      tr.appendChild(el('td', 'num', r.typical && isNum(r.typical.pct) ? fmtPct(r.typical.pct) + ' (' + fmtInt(r.typical.storage_af) + ')' : 'n/a'));
+      tr.appendChild(el('td', 't', (r.cadence === 'monthly' ? 'Monthly' : 'Daily') + (r.stale ? ', delayed' : '')));
+      tb.appendChild(tr);
+    });
+    // totals
+    [['Ten largest combined', d.totals && d.totals.all], ['Excluding Lake Powell', d.totals && d.totals.ex_powell]].forEach(function (x) {
+      var s = x[1]; if (!s) return;
+      var tr = el('tr'); var th = el('th', null, x[0]); th.scope = 'row'; tr.appendChild(th);
+      tr.appendChild(el('td', 't', ''));
+      tr.appendChild(el('td', 'num', fmtInt(s.capacity_af)));
+      tr.appendChild(el('td', 'num', fmtInt(s.storage_af)));
+      tr.appendChild(el('td', 'num', fmtPct(s.pct)));
+      tr.appendChild(el('td', 'num', ''));
+      tr.appendChild(el('td', 'num', ''));
+      tr.appendChild(el('td', 'num', isNum(s.year_ago_pct) ? fmtPct(s.year_ago_pct) : 'n/a'));
+      tr.appendChild(el('td', 'num', ''));
+      tr.appendChild(el('td', 't', ''));
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    host.appendChild(t);
+  }
+
+  // ---- flags ------------------------------------------------------------
+  function renderFlags(d) {
+    var host = $('flags');
+    host.textContent = '';
+    if (!d.flags || !d.flags.length) return;
+    var names = {};
+    d.reservoirs.forEach(function (r) { names[r.id] = r.name; });
+    var box = el('div', 'flags');
+    box.setAttribute('role', 'note');
+    box.appendChild(el('h2', null, 'Readings held for checking'));
+    box.appendChild(el('p', null, 'These readings looked unusual and are not used in the figures above until they are confirmed or corrected.'));
+    var ul = el('ul');
+    d.flags.forEach(function (f) {
+      var li = el('li', 'num');
+      li.textContent = (names[f.id] || f.id) + ', ' + (f.date ? fmtDate(f.date) : 'date unknown') + (isNum(f.value) ? ': ' + fmtInt(f.value) + ' acre-feet' : '') + (f.reason ? '. ' + f.reason : '');
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    host.appendChild(box);
+  }
+
+  // ---- main -------------------------------------------------------------
+  function render(d) {
+    if (!d || !Array.isArray(d.reservoirs)) throw new Error('bad data');
+    $('asof').textContent = d.generated ? fmtDate(d.generated) : 'unknown';
+    renderTiles(d);
+    var grid = $('grid');
+    grid.textContent = '';
+    state.charts = [];
+    d.reservoirs.forEach(function (r, i) { grid.appendChild(renderCard(r, i)); });
+    renderTable(d);
+    renderFlags(d);
+    $('loading').hidden = true;
+    $('main').hidden = false;
+    drawAll();
+  }
+
+  function fail() {
+    $('loading').hidden = true;
+    var e = $('error');
+    e.hidden = false;
+    e.textContent = 'The reservoir data could not be loaded. Please try again in a few minutes.';
+    $('asof').textContent = 'unavailable';
+  }
+
+  document.querySelectorAll('.seg button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      state.range = +b.getAttribute('data-range');
+      document.querySelectorAll('.seg button').forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+      drawAll();
+    });
+  });
+  document.addEventListener('pointerdown', function (e) { state.charts.forEach(function (c) { if (c.hide && !c.host.contains(e.target)) c.hide(); }); }, { passive: true });
+  var rt;
+  window.addEventListener('resize', function () { cancelAnimationFrame(rt); rt = requestAnimationFrame(drawAll); });
+
+  fetch('data/site.json', { cache: 'no-cache' })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (d) { try { render(d); } catch (e) { console.error(e); fail(); } })
+    .catch(function (e) { console.error(e); fail(); });
+})();
+</script>
+</body>
+</html>

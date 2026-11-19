@@ -1,0 +1,9 @@
+{
+  // "name" must match the Worker's name in the Cloudflare dashboard.
+  "name": "utah-reservoirs",
+  "compatibility_date": "2026-10-15",
+  // Static assets only: no Worker script. Cloudflare serves everything in ./public.
+  "assets": {
+    "directory": "./public"
+  }
+}
