@@ -50,8 +50,9 @@ USGS_OGC_URL = ("https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous
                 "&monitoring_location_id={sites}&parameter_code=00060,00065&time={start}/..&limit=10000")
 USGS_LEGACY_URL = ("https://waterservices.usgs.gov/nwis/iv/?format=json&sites={sites}"
                    "&parameterCd=00060,00065&period=P2D")
-AIRNOW_URL = ("https://www.airnowapi.org/aq/forecast/zipCode/?format=application/json"
-              "&zipCode={zip}&distance=25&API_KEY={key}")
+# AirNow retired /aq/forecast/zipCode/ on Sept. 30, 2026 (it answers 410); this is its replacement.
+AIRNOW_URL = ("https://www.airnowapi.org/aq/forecast/current/?format=application/json"
+              "&zipCode={zip}&API_KEY={key}")
 
 DENVER = ZoneInfo("America/Denver")
 CARRY_MAX_AGE = timedelta(hours=24)
@@ -583,24 +584,69 @@ def build_river(name: str, site: str, series: dict[str, list]) -> dict:
 # AirNow
 # --------------------------------------------------------------------------
 
+AQI_CATEGORIES = ["Good", "Moderate", "Unhealthy for Sensitive Groups", "Unhealthy", "Very Unhealthy", "Hazardous"]
+AQI_CEILINGS = [50, 100, 150, 200, 300]
+
+
+def airnow_field(row: dict, *names):
+    """First present field among `names`, ignoring case and punctuation.
+
+    AirNow's 2026 replacement service renamed its fields (camelCase, flat
+    category) and its documentation sits behind a login, so both the old and
+    the new spellings are accepted.
+    """
+    flat = {re.sub(r"[^a-z0-9]", "", str(k).lower()): v for k, v in row.items()}
+    for name in names:
+        value = flat.get(re.sub(r"[^a-z0-9]", "", name.lower()))
+        if value is not None and value != "":
+            return value
+    return None
+
+
+def airnow_category(row: dict) -> tuple[int, str | None]:
+    """(number 1-6 or 0, name) from a nested or flat category, else from the AQI itself."""
+    cat = airnow_field(row, "Category")
+    nested = cat if isinstance(cat, dict) else {}
+    number = airnow_field(nested, "Number") if nested else None
+    name = airnow_field(nested, "Name") if nested else None
+    if number is None:
+        number = airnow_field(row, "categoryNumber", "aqiCategoryNumber", "aqiCategory")
+    if name is None:
+        name = airnow_field(row, "categoryName", "aqiCategoryName") or (cat if isinstance(cat, str) else None)
+    if not is_number(number):
+        number = None
+    lowered = [c.lower() for c in AQI_CATEGORIES]
+    if number is None and isinstance(name, str) and name.strip().lower() in lowered:
+        number = lowered.index(name.strip().lower()) + 1
+    aqi = airnow_field(row, "AQI", "forecastAQI")
+    if number is None and is_number(aqi) and aqi >= 0:
+        number = next((i + 1 for i, top in enumerate(AQI_CEILINGS) if aqi <= top), 6)
+    if name is None and number is not None and 1 <= number <= 6:
+        name = AQI_CATEGORIES[int(number) - 1]
+    return (int(number) if number is not None else 0), (name.strip() if isinstance(name, str) else None)
+
+
 def parse_airnow_area(rows, today: date) -> dict | None:
     """Pick today's forecast (or the first date available) and report the worst pollutant."""
-    rows = [r for r in rows if isinstance(r, dict) and str(r.get("DateForecast", "")).strip()]
+    def day(r):
+        return str(airnow_field(r, "DateForecast", "dateValid", "validDate", "forecastDate") or "").strip()[:10]
+
+    rows = [r for r in rows if isinstance(r, dict) and day(r)]
     if not rows:
         return None
-    dates = {str(r["DateForecast"]).strip()[:10] for r in rows}
-    chosen = today.isoformat() if today.isoformat() in dates else min(dates)
-    todays = [r for r in rows if str(r["DateForecast"]).strip()[:10] == chosen]
+    dates = {day(r) for r in rows}
+    upcoming = sorted(d for d in dates if d >= today.isoformat())
+    chosen = today.isoformat() if today.isoformat() in dates else (upcoming[0] if upcoming else max(dates))
+    todays = [r for r in rows if day(r) == chosen]
 
     def severity(r):
-        cat = r.get("Category") or {}
-        aqi = r.get("AQI")
-        return (cat.get("Number") if is_number(cat.get("Number")) else 0, aqi if is_number(aqi) else -1)
+        aqi = airnow_field(r, "AQI", "forecastAQI")
+        return (airnow_category(r)[0], aqi if is_number(aqi) else -1)
 
     worst = max(todays, key=severity)
-    cat = worst.get("Category") or {}
-    aqi = worst.get("AQI")
-    return {"date": chosen, "category": cat.get("Name"), "pollutant": worst.get("ParameterName"),
+    aqi = airnow_field(worst, "AQI", "forecastAQI")
+    return {"date": chosen, "category": airnow_category(worst)[1],
+            "pollutant": airnow_field(worst, "ParameterName", "parameter", "pollutant"),
             "aqi": aqi if is_number(aqi) and aqi >= 0 else None}
 
 
@@ -870,13 +916,11 @@ class Collector:
     def build_air_quality(self) -> dict:
         areas = []
         for a in self.cfg["air_quality"]:
-            def fetch(date_param: str):
-                url = AIRNOW_URL.format(zip=a["zip"], key=self.airnow_key)
-                return self.client.get_json(url + date_param)
             try:
-                rows = fetch(f"&date={self.today.isoformat()}")
-                if not rows:  # nothing for today: take whatever the service has
-                    rows = fetch("")
+                rows = self.client.get_json(AIRNOW_URL.format(zip=a["zip"], key=self.airnow_key))
+                if not areas and isinstance(rows, list) and rows:
+                    # public forecast data, logged so a field rename upstream is visible in the job log
+                    print(f"airnow sample ({len(rows)} rows): {json.dumps(rows[0])[:700]}", file=sys.stderr)
                 areas.append({"name": a["name"], "rows": rows})
             except FetchError as exc:
                 self.errors.append(f"air_quality/{a['name']}: {short_error(exc).replace(self.airnow_key, '***')}")

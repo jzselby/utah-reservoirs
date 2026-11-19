@@ -670,3 +670,16 @@ def test_grid_cell_is_looked_up_once_and_cached():
     assert calls == ["https://api.weather.gov/points/40.7608,-111.8910"]
     assert grid["40.7608,-111.8910"] == {"office": "SLC", "gridX": 100, "gridY": 175, "near": "Salt Lake City, UT",
                                           "name": "Salt Lake City"}
+
+
+def test_airnow_accepts_renamed_flat_fields():
+    rows = [
+        {"dateValid": "2026-11-19", "reportingArea": "Salt Lake City", "parameterName": "PM2.5", "aqi": 58, "aqiCategoryName": "Moderate"},
+        {"dateValid": "2026-11-19", "reportingArea": "Salt Lake City", "parameterName": "OZONE", "aqi": -1, "categoryNumber": 1},
+        {"dateValid": "2026-11-18", "reportingArea": "Salt Lake City", "parameterName": "PM2.5", "aqi": 160},
+    ]
+    got = w.parse_airnow_area(rows, D("2026-11-19"))
+    assert got == {"date": "2026-11-19", "category": "Moderate", "pollutant": "PM2.5", "aqi": 58}
+    # no forecast for today: the next upcoming date wins over a past one, and the category comes from the AQI
+    late = w.parse_airnow_area([rows[2], {"dateValid": "2026-11-21", "parameterName": "PM2.5", "aqi": 120}], D("2026-11-20"))
+    assert late == {"date": "2026-11-21", "category": "Unhealthy for Sensitive Groups", "pollutant": "PM2.5", "aqi": 120}
