@@ -1,0 +1,23 @@
+{
+ "properties": {
+  "gridId": "SLC",
+  "gridX": 100,
+  "gridY": 175,
+  "forecast": "https://api.weather.gov/gridpoints/SLC/100,175/forecast",
+  "timeZone": "America/Denver",
+  "relativeLocation": {
+   "properties": {
+    "city": "Salt Lake City",
+    "state": "UT",
+    "distance": {
+     "unitCode": "wmoUnit:m",
+     "value": 0
+    },
+    "bearing": {
+     "unitCode": "wmoUnit:degree_(angle)",
+     "value": 0
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,331 @@
+{
+ "21.3069,-157.8583": {
+  "gridX": 154,
+  "gridY": 145,
+  "name": "Honolulu",
+  "near": "Urban Honolulu, HI",
+  "office": "HFO"
+ },
+ "25.7617,-80.1918": {
+  "gridX": 110,
+  "gridY": 50,
+  "name": "Miami",
+  "near": "Miami, FL",
+  "office": "MFL"
+ },
+ "28.5383,-81.3792": {
+  "gridX": 26,
+  "gridY": 68,
+  "name": "Orlando",
+  "near": "Orlando, FL",
+  "office": "MLB"
+ },
+ "29.9511,-90.0715": {
+  "gridX": 68,
+  "gridY": 88,
+  "name": "New Orleans",
+  "near": "New Orleans, LA",
+  "office": "LIX"
+ },
+ "32.7767,-96.7970": {
+  "gridX": 89,
+  "gridY": 104,
+  "name": "Dallas",
+  "near": "Dallas, TX",
+  "office": "FWD"
+ },
+ "33.4484,-112.0740": {
+  "gridX": 159,
+  "gridY": 58,
+  "name": "Phoenix",
+  "near": "Phoenix, AZ",
+  "office": "PSR"
+ },
+ "33.7490,-84.3880": {
+  "gridX": 51,
+  "gridY": 87,
+  "name": "Atlanta",
+  "near": "Atlanta, GA",
+  "office": "FFC"
+ },
+ "34.0522,-118.2437": {
+  "gridX": 155,
+  "gridY": 45,
+  "name": "Los Angeles",
+  "near": "Los Angeles, CA",
+  "office": "LOX"
+ },
+ "36.1699,-115.1398": {
+  "gridX": 123,
+  "gridY": 98,
+  "name": "Las Vegas",
+  "near": "Las Vegas, NV",
+  "office": "VEF"
+ },
+ "37.0965,-113.5684": {
+  "gridX": 20,
+  "gridY": 19,
+  "name": "St. George",
+  "near": "St. George, UT",
+  "office": "SLC"
+ },
+ "37.2000,-112.9876": {
+  "gridX": 42,
+  "gridY": 21,
+  "name": "Zion NP",
+  "near": "Springdale, UT",
+  "office": "SLC"
+ },
+ "37.5160,-110.7350": {
+  "gridX": 123,
+  "gridY": 25,
+  "name": "Lake Powell",
+  "near": "Halls Crossing, UT",
+  "office": "SLC"
+ },
+ "37.6397,-112.1688": {
+  "gridX": 73,
+  "gridY": 37,
+  "name": "Bryce Canyon",
+  "near": "Bryce Canyon City, UT",
+  "office": "SLC"
+ },
+ "37.6775,-113.0619": {
+  "gridX": 42,
+  "gridY": 42,
+  "name": "Cedar City",
+  "near": "Cedar City, UT",
+  "office": "SLC"
+ },
+ "37.7749,-122.4194": {
+  "gridX": 85,
+  "gridY": 105,
+  "name": "San Francisco",
+  "near": "San Francisco, CA",
+  "office": "MTR"
+ },
+ "37.8714,-109.3429": {
+  "gridX": 62,
+  "gridY": 51,
+  "name": "Monticello",
+  "near": "Monticello, UT",
+  "office": "GJT"
+ },
+ "38.2900,-111.2610": {
+  "gridX": 109,
+  "gridY": 62,
+  "name": "Capitol Reef NP",
+  "near": "Torrey, UT",
+  "office": "SLC"
+ },
+ "38.5733,-109.5498": {
+  "gridX": 58,
+  "gridY": 83,
+  "name": "Moab",
+  "near": "Moab, UT",
+  "office": "GJT"
+ },
+ "38.6270,-90.1994": {
+  "gridX": 95,
+  "gridY": 74,
+  "name": "St. Louis",
+  "near": "St. Louis, MO",
+  "office": "LSX"
+ },
+ "38.7725,-112.0841": {
+  "gridX": 82,
+  "gridY": 87,
+  "name": "Richfield",
+  "near": "Richfield, UT",
+  "office": "SLC"
+ },
+ "38.9072,-77.0369": {
+  "gridX": 96,
+  "gridY": 72,
+  "name": "Washington, D.C.",
+  "near": "Washington, DC",
+  "office": "LWX"
+ },
+ "39.2904,-76.6122": {
+  "gridX": 109,
+  "gridY": 91,
+  "name": "Baltimore",
+  "near": "Baltimore, MD",
+  "office": "LWX"
+ },
+ "39.3522,-112.5772": {
+  "gridX": 69,
+  "gridY": 115,
+  "name": "Delta",
+  "near": "Delta, UT",
+  "office": "SLC"
+ },
+ "39.3597,-111.5885": {
+  "gridX": 103,
+  "gridY": 111,
+  "name": "Ephraim",
+  "near": "Ephraim, UT",
+  "office": "SLC"
+ },
+ "39.5994,-110.8107": {
+  "gridX": 131,
+  "gridY": 118,
+  "name": "Price",
+  "near": "Price, UT",
+  "office": "SLC"
+ },
+ "39.7102,-111.8363": {
+  "gridX": 96,
+  "gridY": 128,
+  "name": "Nephi",
+  "near": "Nephi, UT",
+  "office": "SLC"
+ },
+ "39.7392,-104.9903": {
+  "gridX": 63,
+  "gridY": 62,
+  "name": "Denver",
+  "near": "Denver, CO",
+  "office": "BOU"
+ },
+ "39.9526,-75.1652": {
+  "gridX": 50,
+  "gridY": 79,
+  "name": "Philadelphia",
+  "near": "Philadelphia, PA",
+  "office": "PHI"
+ },
+ "40.2338,-111.6585": {
+  "gridX": 105,
+  "gridY": 151,
+  "name": "Provo",
+  "near": "Provo, UT",
+  "office": "SLC"
+ },
+ "40.4555,-109.5287": {
+  "gridX": 68,
+  "gridY": 168,
+  "name": "Vernal",
+  "near": "Vernal, UT",
+  "office": "GJT"
+ },
+ "40.5070,-111.4132": {
+  "gridX": 115,
+  "gridY": 162,
+  "name": "Heber City",
+  "near": "Heber, UT",
+  "office": "SLC"
+ },
+ "40.5308,-112.2983": {
+  "gridX": 85,
+  "gridY": 167,
+  "name": "Tooele",
+  "near": "Tooele, UT",
+  "office": "SLC"
+ },
+ "40.6461,-111.4980": {
+  "gridX": 113,
+  "gridY": 169,
+  "name": "Park City",
+  "near": "Park City, UT",
+  "office": "SLC"
+ },
+ "40.7128,-74.0060": {
+  "gridX": 33,
+  "gridY": 42,
+  "name": "New York City",
+  "near": "New York, NY",
+  "office": "OKX"
+ },
+ "40.7366,-114.0372": {
+  "gridX": 27,
+  "gridY": 184,
+  "name": "Wendover",
+  "near": "Wendover, UT",
+  "office": "SLC"
+ },
+ "40.7608,-111.8910": {
+  "gridX": 100,
+  "gridY": 175,
+  "name": "Salt Lake City",
+  "near": "Salt Lake City, UT",
+  "office": "SLC"
+ },
+ "40.9361,-109.3918": {
+  "gridX": 75,
+  "gridY": 189,
+  "name": "Flaming Gorge",
+  "near": "Dutch John, UT",
+  "office": "GJT"
+ },
+ "41.2230,-111.9738": {
+  "gridX": 100,
+  "gridY": 197,
+  "name": "Ogden",
+  "near": "Ogden, UT",
+  "office": "SLC"
+ },
+ "41.7370,-111.8338": {
+  "gridX": 108,
+  "gridY": 219,
+  "name": "Logan",
+  "near": "Logan, UT",
+  "office": "SLC"
+ },
+ "41.8781,-87.6298": {
+  "gridX": 76,
+  "gridY": 73,
+  "name": "Chicago",
+  "near": "Chicago, IL",
+  "office": "LOT"
+ },
+ "42.3314,-83.0458": {
+  "gridX": 66,
+  "gridY": 34,
+  "name": "Detroit",
+  "near": "Detroit, MI",
+  "office": "DTX"
+ },
+ "42.3601,-71.0589": {
+  "gridX": 71,
+  "gridY": 101,
+  "name": "Boston",
+  "near": "Boston, MA",
+  "office": "BOX"
+ },
+ "43.6150,-116.2023": {
+  "gridX": 133,
+  "gridY": 86,
+  "name": "Boise",
+  "near": "Boise City, ID",
+  "office": "BOI"
+ },
+ "44.9778,-93.2650": {
+  "gridX": 108,
+  "gridY": 72,
+  "name": "Minneapolis",
+  "near": "Minneapolis, MN",
+  "office": "MPX"
+ },
+ "45.5152,-122.6784": {
+  "gridX": 113,
+  "gridY": 104,
+  "name": "Portland, Ore.",
+  "near": "Portland, OR",
+  "office": "PQR"
+ },
+ "47.6062,-122.3321": {
+  "gridX": 125,
+  "gridY": 68,
+  "name": "Seattle",
+  "near": "Seattle, WA",
+  "office": "SEW"
+ },
+ "61.2181,-149.9003": {
+  "gridX": 143,
+  "gridY": 236,
+  "name": "Anchorage",
+  "near": "Anchorage, AK",
+  "office": "AER"
+ }
+}

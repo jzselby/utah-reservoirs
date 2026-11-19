@@ -1,0 +1,66 @@
+[
+ {
+  "DateIssue": "2026-11-19 ",
+  "DateForecast": "2026-11-19 ",
+  "ReportingArea": "Salt Lake City",
+  "StateCode": "UT",
+  "Latitude": 40.7,
+  "Longitude": -111.9,
+  "ParameterName": "O3",
+  "AQI": 42,
+  "Category": {
+   "Number": 1,
+   "Name": "Good"
+  },
+  "ActionDay": false,
+  "Discussion": ""
+ },
+ {
+  "DateIssue": "2026-11-19 ",
+  "DateForecast": "2026-11-19 ",
+  "ReportingArea": "Salt Lake City",
+  "StateCode": "UT",
+  "Latitude": 40.7,
+  "Longitude": -111.9,
+  "ParameterName": "PM2.5",
+  "AQI": 58,
+  "Category": {
+   "Number": 2,
+   "Name": "Moderate"
+  },
+  "ActionDay": false,
+  "Discussion": ""
+ },
+ {
+  "DateIssue": "2026-11-19 ",
+  "DateForecast": "2026-11-19 ",
+  "ReportingArea": "Salt Lake City",
+  "StateCode": "UT",
+  "Latitude": 40.7,
+  "Longitude": -111.9,
+  "ParameterName": "PM10",
+  "AQI": -1,
+  "Category": {
+   "Number": 1,
+   "Name": "Good"
+  },
+  "ActionDay": false,
+  "Discussion": ""
+ },
+ {
+  "DateIssue": "2026-11-19 ",
+  "DateForecast": "2026-11-20 ",
+  "ReportingArea": "Salt Lake City",
+  "StateCode": "UT",
+  "Latitude": 40.7,
+  "Longitude": -111.9,
+  "ParameterName": "PM2.5",
+  "AQI": -1,
+  "Category": {
+   "Number": 3,
+   "Name": "Unhealthy for Sensitive Groups"
+  },
+  "ActionDay": true,
+  "Discussion": ""
+ }
+]
