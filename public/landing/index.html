@@ -5,7 +5,91 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>jzselby.com</title>
-<style>html, body { margin: 0; background: #fff; }</style>
+<style>
+:root {
+  color-scheme: dark;
+  --page: #0f1220;
+  --card: #171b2e;
+  --card-hover: #1e2340;
+  --rule: #2b3152;
+  --text: #f1f2f7;
+  --muted: #a7adc6;
+  --accent: #8fb0ff;
+  --focus: #ffd166;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --page: #f6f6f3;
+    --card: #ffffff;
+    --card-hover: #eef2fb;
+    --rule: #d9dbe3;
+    --text: #14161f;
+    --muted: #5a5f73;
+    --accent: #1f55b5;
+    --focus: #b35c00;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 16px/1.45 "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+main { max-width: 720px; margin: 0 auto; padding: 56px 16px 48px; }
+h1, h2 { font-family: Georgia, "Times New Roman", Times, serif; margin: 0; }
+h1 { font-size: clamp(30px, 6vw, 40px); line-height: 1.1; }
+.dek { margin: 8px 0 28px; color: var(--muted); }
+ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+a.card {
+  display: block;
+  padding: 16px 18px;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+a.card:hover { background: var(--card-hover); border-color: var(--accent); }
+a.card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+h2 { font-size: 21px; line-height: 1.2; }
+.card p { margin: 4px 0 0; color: var(--muted); font-size: 14.5px; }
+.card .host { margin-top: 8px; color: var(--accent); font-size: 13.5px; }
+.tag {
+  display: inline-block; margin-left: 8px; padding: 1px 7px; vertical-align: 3px;
+  border: 1px solid var(--rule); border-radius: 999px;
+  font: 12px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--muted);
+}
+</style>
 </head>
-<body></body>
+<body>
+<main>
+  <h1>jzselby.com</h1>
+  <p class="dek">Utah data projects.</p>
+  <ul>
+    <li>
+      <a class="card" href="https://weather.jzselby.com/">
+        <h2>Local Weather</h2>
+        <p>A daily weather page for Salt Lake City and Utah: forecast, almanac, air quality, rivers, reservoirs and ski snow, prepared each evening for the next day.</p>
+        <p class="host">weather.jzselby.com</p>
+      </a>
+    </li>
+    <li>
+      <a class="card" href="https://reservoirs.jzselby.com/">
+        <h2>Utah reservoir levels</h2>
+        <p>How full the state's major reservoirs are, compared with last week, last year and a typical year, with daily history back decades.</p>
+        <p class="host">reservoirs.jzselby.com</p>
+      </a>
+    </li>
+    <li>
+      <a class="card" href="https://scout.jzselby.com/">
+        <h2>Civic Scout <span class="tag">Sign-in required</span></h2>
+        <p>A daily watch on Salt Lake City, Salt Lake County and Utah public records for the newsroom.</p>
+        <p class="host">scout.jzselby.com</p>
+      </a>
+    </li>
+  </ul>
+</main>
+</body>
 </html>
