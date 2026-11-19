@@ -1199,8 +1199,9 @@ class Collector:
         self.section("almanac", self.build_almanac)
         if self.airnow_key:
             self.section("air_quality", self.build_air_quality)
-        else:  # not an error: the key is optional
-            self.out["air_quality"], self.updated["air_quality"] = None, None
+        else:  # not an error: the key is optional. Keep a fresh previous forecast so a keyless
+            # run (a developer's machine) cannot wipe what the keyed job published.
+            self.out["air_quality"], self.updated["air_quality"] = carried(self.prev, "air_quality", self.now)
         self.section("rivers", self.build_rivers)
         self.section("utah_map", self.build_utah_map)
         self.section("utah_yesterday", self.build_utah_yesterday)
