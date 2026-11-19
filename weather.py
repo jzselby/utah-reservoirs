@@ -5,7 +5,7 @@
     python weather.py --dry-run          print a readable summary, write nothing
     python weather.py --now 2026-11-19T19:05:00Z   pretend it is this moment
 
-Sources: National Weather Service (forecasts), MET Norway (world forecasts,
+Sources: National Weather Service (forecasts and ski resort snowfall), MET Norway (world forecasts,
 CC BY 4.0), NOAA ACIS (almanac and yesterday's observations), USGS (rivers) and
 AirNow (air quality; needs the AIRNOW_API_KEY environment variable, otherwise
 that section is simply null).
@@ -44,6 +44,7 @@ OUT_PATH = ROOT / "public" / "data" / "weather.json"
 USER_AGENT = "utah-reservoirs-weather (+https://github.com/jzselby/utah-reservoirs)"
 NWS_POINTS_URL = "https://api.weather.gov/points/{lat},{lon}"
 NWS_FORECAST_URL = "https://api.weather.gov/gridpoints/{office}/{x},{y}/forecast"
+NWS_GRID_DATA_URL = "https://api.weather.gov/gridpoints/{office}/{x},{y}"
 MET_URL = "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={lat}&lon={lon}"
 ACIS_URL = "https://data.rcc-acis.org/{endpoint}"
 USGS_OGC_URL = ("https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/items?f=json"
@@ -60,6 +61,10 @@ SUMMARY_MAX = 250
 OUTLOOK_DAYS = 7
 TIME_BUDGET_SECONDS = 480      # stop making requests after this; the job limit is 10 minutes
 NWS_WORKERS = 6
+SKI_DAYS = 3
+SKI_TIMEOUT = 60               # the raw grid data is about half a megabyte
+MM_PER_INCH = 25.4
+FEET_PER_METRE = 3.28084
 TREND_STEP_FT = 0.02
 TREND_WINDOW = timedelta(hours=24)
 TREND_TOLERANCE = timedelta(hours=2)
@@ -69,7 +74,7 @@ TEMP_RANGE = (-40, 125)        # °F; anything outside is a bad reading
 MAX_PRECIP_IN = 10.0
 
 SECTIONS = ("slc", "almanac", "air_quality", "rivers", "utah_map", "utah_yesterday",
-            "utah_extended", "nation", "world")
+            "utah_extended", "ski", "nation", "world")
 
 AP_DAYS = ("Mon.", "Tues.", "Wed.", "Thurs.", "Fri.", "Sat.", "Sun.")
 
@@ -663,6 +668,74 @@ def build_air_quality(areas: list[dict], today: date) -> dict | None:
 
 
 # --------------------------------------------------------------------------
+# NWS snowfall for ski resorts
+# --------------------------------------------------------------------------
+
+_DURATION_RE = re.compile(r"^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$")
+
+
+def parse_valid_time(text: str) -> tuple[datetime, timedelta] | None:
+    """'2026-11-19T12:00:00+00:00/PT6H' -> (aware start, duration); None if unreadable or empty."""
+    start_text, _, duration_text = str(text).partition("/")
+    start, m = parse_iso(start_text), _DURATION_RE.match(duration_text.strip())
+    if start is None or m is None:
+        return None
+    days, hours, minutes = (int(g or 0) for g in m.groups())
+    duration = timedelta(days=days, hours=hours, minutes=minutes)
+    return (start, duration) if duration > timedelta(0) else None
+
+
+def parse_snowfall(payload: dict) -> tuple[list[tuple[datetime, datetime, float | None]], float | None]:
+    """(blocks, cell elevation in metres) from a gridpoint reply; a block is (start, end, mm or None)."""
+    props = payload["properties"]
+    series = props["snowfallAmount"]
+    if series.get("uom") not in (None, "wmoUnit:mm"):
+        raise ValueError(f"unexpected snowfall unit {series.get('uom')!r}")
+    blocks = []
+    for v in series["values"]:
+        span = parse_valid_time(v.get("validTime"))
+        if span is None:
+            continue
+        mm = v.get("value")
+        blocks.append((span[0], span[0] + span[1], mm if is_number(mm) and mm >= 0 else None))
+    if not blocks:
+        raise ValueError("no snowfall values")
+    elev = (props.get("elevation") or {}).get("value")
+    return blocks, elev if is_number(elev) else None
+
+
+def snow_inches(blocks: list[tuple[datetime, datetime, float | None]], d: date, now: datetime) -> float | None:
+    """Unrounded inches that fall on local day `d` from `now` on. Each block counts by the hours it overlaps
+    the day (a block from 11 p.m. to 5 a.m. is split 1 hour / 5 hours). None when no block with a value covers the day."""
+    lo = max(datetime.combine(d, dtime(0), DENVER).astimezone(timezone.utc), now)
+    hi = datetime.combine(d + timedelta(days=1), dtime(0), DENVER).astimezone(timezone.utc)
+    total, covered = 0.0, False
+    for start, end, mm in blocks:
+        seconds = (min(end, hi) - max(start, lo)).total_seconds()
+        if mm is None or seconds <= 0:
+            continue
+        covered = True
+        total += mm * seconds / (end - start).total_seconds()
+    return total / MM_PER_INCH if covered else None
+
+
+def round_tenth(x: float) -> float:
+    return round_half_up(round(x, 6) * 10) / 10
+
+
+def ski_days(blocks, dates: list[date], now: datetime) -> tuple[list[float | None], float | None]:
+    """(inches per day rounded to a tenth, total of the unrounded days rounded to a tenth); None where unknown."""
+    raw = [snow_inches(blocks, d, now) for d in dates]
+    known = [x for x in raw if x is not None]
+    return [None if x is None else round_tenth(x) for x in raw], (round_tenth(sum(known)) if known else None)
+
+
+def elevation_ft(metres: float | None) -> int | None:
+    """Grid cell elevation in feet, to the nearest 100."""
+    return None if metres is None else round_half_up(metres * FEET_PER_METRE / 100) * 100
+
+
+# --------------------------------------------------------------------------
 # Carrying over previous values
 # --------------------------------------------------------------------------
 
@@ -678,14 +751,15 @@ def carried(prev: dict, section: str, now: datetime):
     return None, None
 
 
-def prev_city_cells(prev: dict, section: str, now: datetime, same: dict) -> dict[str, dict]:
-    """Previous city rows of a section, usable only if fresh and for the same days (`same` is checked against prev)."""
+def prev_city_cells(prev: dict, section: str, now: datetime, same: dict, key: str = "cities") -> dict[str, dict]:
+    """Previous rows (`key`, cities by default) of a section, usable only if fresh and for the same days
+    (`same` is checked against prev)."""
     old = prev.get(section)
     if not isinstance(old, dict) or not carry_age_ok(prev, section, now):
         return {}
     if any(old.get(k) != v for k, v in same.items()):
         return {}
-    return {c["name"]: c for c in old.get("cities", []) if isinstance(c, dict) and "name" in c}
+    return {c["name"]: c for c in old.get(key, []) if isinstance(c, dict) and "name" in c}
 
 
 # --------------------------------------------------------------------------
@@ -778,6 +852,32 @@ def fetch_nws(client: Client, grid: dict, grid_lock: threading.Lock, place: dict
             raise FetchError(f"unexpected NWS reply ({exc!r})") from None
 
 
+def fetch_ski(client: Client, grid: dict, grid_lock: threading.Lock, place: dict):
+    """(snowfall blocks, cell elevation in metres) for a resort; the grid cell comes from the same cache as the forecasts."""
+    key = grid_key(place["lat"], place["lon"])
+    refreshed = False
+    while True:
+        with grid_lock:
+            cell = grid.get(key)
+        if cell is None:
+            cell = lookup_grid(client, place["lat"], place["lon"])
+            cell["name"] = place["name"]
+            with grid_lock:
+                grid[key] = cell
+            refreshed = True
+        try:
+            url = NWS_GRID_DATA_URL.format(office=cell["office"], x=cell["gridX"], y=cell["gridY"])
+            return parse_snowfall(client.get_json(url, timeout=SKI_TIMEOUT))
+        except FetchError as exc:
+            if exc.status == 404 and not refreshed:  # the cached cell went away; look it up once more
+                with grid_lock:
+                    grid.pop(key, None)
+                continue
+            raise
+        except (KeyError, ValueError, TypeError, AttributeError) as exc:
+            raise FetchError(f"unexpected NWS reply ({exc!r})") from None
+
+
 def fetch_met(client: Client, place: dict) -> list[dict]:
     url = MET_URL.format(lat=_round4(place["lat"]), lon=_round4(place["lon"]))
     try:
@@ -827,6 +927,7 @@ class Collector:
         self.grid_lock = threading.Lock()
         self.usgs_api = None
         self.nws: dict[str, tuple | Exception] = {}
+        self.ski: dict[str, tuple | Exception] = {}
 
     # -- bookkeeping --------------------------------------------------------
 
@@ -873,6 +974,19 @@ class Collector:
         with concurrent.futures.ThreadPoolExecutor(max_workers=NWS_WORKERS) as pool:
             for place, result in zip(places, pool.map(one, places)):
                 self.nws[grid_key(place["lat"], place["lon"])] = result
+
+    def fetch_all_ski(self) -> None:
+        resorts = self.cfg["ski"]
+
+        def one(resort):
+            try:
+                return fetch_ski(self.client, self.grid, self.grid_lock, resort)
+            except Exception as exc:
+                return exc
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=NWS_WORKERS) as pool:
+            for resort, result in zip(resorts, pool.map(one, resorts)):
+                self.ski[resort["name"]] = result
 
     def nws_for(self, place: dict):
         result = self.nws.get(grid_key(place["lat"], place["lon"]))
@@ -1001,6 +1115,30 @@ class Collector:
             return [cell_from_nws(periods, d) for d in dates]
         return self.matrix("utah_extended", cities, columns, cell_for)
 
+    def build_ski(self) -> dict:
+        columns = day_columns(self.today, SKI_DAYS, with_today=True)
+        dates = [date.fromisoformat(c["date"]) for c in columns]
+        old = prev_city_cells(self.prev, "ski", self.now, {"days": columns}, key="resorts")
+        rows, failures = [], 0
+        for r in self.cfg["ski"]:
+            try:
+                result = self.ski.get(r["name"])
+                if result is None:
+                    raise FetchError("not fetched")
+                if isinstance(result, Exception):
+                    raise result
+                blocks, metres = result
+                days, total = ski_days(blocks, dates, self.now)
+                row = {"name": r["name"], "elev_ft": elevation_ft(metres), "days": days, "total": total}
+            except Exception as exc:
+                failures += 1
+                self.errors.append(f"ski/{r['name']}: {short_error(exc)}")
+                row = old.get(r["name"]) or {"name": r["name"], "elev_ft": None, "days": [None] * len(columns), "total": None}
+            rows.append(row)
+        if failures == len(rows):
+            raise FetchError("every resort failed")
+        return {"days": columns, "resorts": rows}
+
     def build_nation(self) -> dict:
         columns = day_columns(self.today, 2, with_today=True)
         dates = [date.fromisoformat(c["date"]) for c in columns]
@@ -1067,6 +1205,8 @@ class Collector:
         self.section("utah_map", self.build_utah_map)
         self.section("utah_yesterday", self.build_utah_yesterday)
         self.section("utah_extended", self.build_utah_extended)
+        self.fetch_all_ski()
+        self.section("ski", self.build_ski)
         self.section("nation", self.build_nation)
         self.section("world", self.build_world)
         doc = {"generated": iso_utc(self.now), "today": self.today.isoformat()}
@@ -1125,6 +1265,12 @@ def print_summary(doc: dict, extra: dict) -> None:
         print(f"utah_yesterday {y['date']}: high {y['high']} low {y['low']} wettest {y['wettest']}")
         for c in y["cities"]:
             print(f"  {c['name']:<14} {_fmt(c['hi']):>3}/{_fmt(c['lo']):<3} pcp {_fmt(c['pcp'])}")
+    ski = doc["ski"]
+    if ski:
+        print("ski: " + ", ".join(f"{d['label']} {d['date']}" for d in ski["days"]) + "  (inches)")
+        for r in ski["resorts"]:
+            print(f"  {r['name']:<16} {_fmt(r['elev_ft']):>6} ft  " + "  ".join(f"{_fmt(x):>5}" for x in r["days"])
+                  + f"  total {_fmt(r['total'])}")
     for name in ("utah_extended", "nation", "world"):
         s = doc[name]
         if s:

@@ -44,6 +44,19 @@
     "Cedar City", "Lake Powell", "Logan", "Moab", "Ogden", "Park City",
     "Price", "Provo", "Richfield", "St. George", "Vernal", "Wendover"
   ],
+  "ski": [
+    {"name": "Alta", "lat": 40.5884, "lon": -111.6386, "base_ft": 8530, "summit_ft": 10550},
+    {"name": "Snowbird", "lat": 40.5750, "lon": -111.6500, "base_ft": 7760, "summit_ft": 11000},
+    {"name": "Brighton", "lat": 40.5920, "lon": -111.5780, "base_ft": 8755, "summit_ft": 10500},
+    {"name": "Solitude", "lat": 40.6240, "lon": -111.5900, "base_ft": 7988, "summit_ft": 10488},
+    {"name": "Park City", "lat": 40.6400, "lon": -111.5200, "base_ft": 6800, "summit_ft": 10026},
+    {"name": "Deer Valley", "lat": 40.6250, "lon": -111.4900, "base_ft": 6570, "summit_ft": 9570},
+    {"name": "Snowbasin", "lat": 41.2050, "lon": -111.8750, "base_ft": 6391, "summit_ft": 9350},
+    {"name": "Powder Mountain", "lat": 41.3800, "lon": -111.7700, "base_ft": 6900, "summit_ft": 9422},
+    {"name": "Sundance", "lat": 40.3900, "lon": -111.5800, "base_ft": 6100, "summit_ft": 8250},
+    {"name": "Beaver Mountain", "lat": 41.9650, "lon": -111.5450, "base_ft": 7200, "summit_ft": 8800},
+    {"name": "Brian Head", "lat": 37.7020, "lon": -112.8500, "base_ft": 9600, "summit_ft": 10970}
+  ],
   "utah_yesterday": [
     {"name": "Alta", "sid": "USC00420072", "station": "Alta"},
     {"name": "Bluff", "sid": "USC00420788", "station": "Bluff"},

@@ -390,6 +390,110 @@ def test_build_air_quality_keeps_area_order_and_skips_empty_areas():
     assert w.build_air_quality([{"name": "X", "rows": []}], D("2026-11-19")) is None
 
 
+# ---- ski resort snowfall -------------------------------------------------------------------------
+
+def utc(text):
+    return datetime.fromisoformat(text)
+
+
+def snow_block(start, mm, hours=6):
+    t = utc(start)
+    return (t, t + timedelta(hours=hours), mm)
+
+
+def test_parse_valid_time_reads_start_and_duration():
+    assert w.parse_valid_time("2026-11-19T12:00:00+00:00/PT6H") == (utc("2026-11-19T12:00:00+00:00"), timedelta(hours=6))
+    assert w.parse_valid_time("2026-11-19T12:00:00+00:00/P1DT6H") == (utc("2026-11-19T12:00:00+00:00"), timedelta(hours=30))
+    assert w.parse_valid_time("2026-11-19T06:00:00-07:00/PT90M")[1] == timedelta(minutes=90)
+    assert w.parse_valid_time("2026-11-19T12:00:00+00:00/P2D")[1] == timedelta(days=2)
+    for bad in ("", None, "2026-11-19T12:00:00+00:00", "2026-11-19T12:00:00+00:00/PT0H", "soon/PT6H",
+                "2026-11-19T12:00:00+00:00/6H"):
+        assert w.parse_valid_time(bad) is None
+
+
+def test_parse_snowfall_fixture():
+    blocks, metres = w.parse_snowfall(fixture("nws_gridpoint_alta.json"))
+    assert metres == 2987.04 and w.elevation_ft(metres) == 9800
+    assert len(blocks) == 30
+    assert blocks[0] == (utc("2026-11-19T12:00:00+00:00"), utc("2026-11-19T18:00:00+00:00"), 17.78)
+    assert blocks[-1][1] == utc("2026-11-27T00:00:00+00:00")
+
+
+def test_parse_snowfall_tolerates_gaps_and_rejects_nonsense():
+    payload = {"properties": {"snowfallAmount": {"uom": "wmoUnit:mm", "values": [
+        {"validTime": "2026-11-19T12:00:00+00:00/PT6H", "value": None},
+        {"validTime": "garbage", "value": 5},
+        {"validTime": "2026-11-19T18:00:00+00:00/PT6H", "value": -3},
+        {"validTime": "2026-11-20T00:00:00+00:00/PT6H", "value": 0}]}}}
+    blocks, metres = w.parse_snowfall(payload)
+    assert [b[2] for b in blocks] == [None, None, 0] and metres is None   # no elevation: unknown, not an error
+    payload["properties"]["snowfallAmount"]["values"] = []
+    with pytest.raises(ValueError):
+        w.parse_snowfall(payload)
+    payload["properties"]["snowfallAmount"] = {"uom": "wmoUnit:cm", "values": [{"validTime": "2026-11-19T12:00:00+00:00/PT6H", "value": 1}]}
+    with pytest.raises(ValueError):
+        w.parse_snowfall(payload)
+    with pytest.raises(KeyError):
+        w.parse_snowfall({"properties": {}})
+
+
+def test_elevation_ft_rounds_to_the_nearest_hundred():
+    assert [w.elevation_ft(m) for m in (2987.04, 2669, 1936, 3109, None)] == [9800, 8800, 6400, 10200, None]
+
+
+def test_snow_is_split_by_the_hours_in_each_local_day():
+    # 11 p.m. to 5 a.m. Mountain time (06:00Z to 12:00Z); 25.4 mm an hour is an inch an hour
+    blocks = [snow_block("2026-11-20T06:00:00+00:00", 152.4)]
+    now = utc("2026-11-19T12:00:00+00:00")
+    assert w.snow_inches(blocks, D("2026-11-19"), now) == pytest.approx(1.0)
+    assert w.snow_inches(blocks, D("2026-11-20"), now) == pytest.approx(5.0)
+    assert w.snow_inches(blocks, D("2026-11-21"), now) is None
+
+
+def test_snow_day_boundaries_follow_daylight_saving_time():
+    # Mountain time is UTC-6 in summer, so local midnight is 06:00Z; the block 00:00Z-12:00Z is 6 h on each side
+    blocks = [snow_block("2026-07-02T00:00:00+00:00", 254, hours=12)]
+    now = utc("2026-07-01T12:00:00+00:00")
+    assert w.snow_inches(blocks, D("2026-07-01"), now) == pytest.approx(5.0)
+    assert w.snow_inches(blocks, D("2026-07-02"), now) == pytest.approx(5.0)
+
+
+def test_snow_now_in_the_middle_of_a_block_counts_only_the_rest():
+    blocks = [snow_block("2026-11-19T12:00:00+00:00", 25.4), snow_block("2026-11-19T18:00:00+00:00", 152.4)]
+    now = utc("2026-11-19T21:00:00+00:00")   # half way through the second block, the first is over
+    assert w.snow_inches(blocks, D("2026-11-19"), now) == pytest.approx(3.0)
+    assert w.snow_inches(blocks, D("2026-11-19"), utc("2026-11-19T15:00:00+00:00")) == pytest.approx(0.5 + 6.0)   # three hours of the first block are left
+    assert w.snow_inches(blocks, D("2026-11-19"), utc("2026-11-20T00:00:00+00:00")) is None   # the feed has nothing left
+
+
+def test_ski_days_round_each_day_and_total_the_unrounded_days():
+    # 3.81 mm is 0.15 in: each day rounds up to 0.2 but the total is 0.45, which rounds to 0.5 (not 0.6)
+    blocks = [snow_block(f"2026-11-{d}T12:00:00+00:00", 3.81) for d in (19, 20, 21)]
+    dates = [D("2026-11-19"), D("2026-11-20"), D("2026-11-21")]
+    assert w.ski_days(blocks, dates, utc("2026-11-19T12:00:00+00:00")) == ([0.2, 0.2, 0.2], 0.5)
+    whole = [snow_block(f"2026-11-{d}T12:00:00+00:00", mm) for d, mm in ((19, 12.7), (20, 0), (21, 254))]
+    assert w.ski_days(whole, dates, utc("2026-11-19T12:00:00+00:00")) == ([0.5, 0.0, 10.0], 10.5)
+
+
+def test_ski_days_null_values_and_missing_coverage():
+    dates = [D("2026-11-19"), D("2026-11-20"), D("2026-11-21")]
+    now = utc("2026-11-19T12:00:00+00:00")
+    blocks = [snow_block("2026-11-19T12:00:00+00:00", None), snow_block("2026-11-19T18:00:00+00:00", 25.4),
+              snow_block("2026-11-20T12:00:00+00:00", None)]
+    # a null block adds nothing; a day with only null blocks, or none, is unknown rather than zero
+    assert w.ski_days(blocks, dates, now) == ([1.0, None, None], 1.0)
+    assert w.ski_days([snow_block("2026-11-19T12:00:00+00:00", None)], dates, now) == ([None, None, None], None)
+    assert w.ski_days([], dates, now) == ([None, None, None], None)
+
+
+def test_ski_days_from_the_fixture_at_the_time_it_was_saved():
+    blocks, _ = w.parse_snowfall(fixture("nws_gridpoint_alta.json"))
+    dates = [D("2026-11-19"), D("2026-11-20"), D("2026-11-21")]
+    # 09:50 in Denver: seventy minutes of the 05:00-11:00 block are left today
+    assert w.ski_days(blocks, dates, NOW) == ([7.3, 13.0, 0.7], 21.0)
+    assert w.ski_days(blocks, dates, utc("2026-11-19T12:00:00+00:00"))[0][0] == 7.9   # the whole 05:00 block counts
+
+
 # ---- labels, carry-over, serialization --------------------------------------------------------
 
 def test_day_columns_ap_style():
@@ -495,9 +599,11 @@ CFG = {
     "nation": [{"name": "Denver", "lat": 39.7392, "lon": -104.9903, "tz": "America/Denver"},
                {"name": "Honolulu", "lat": 21.3069, "lon": -157.8583, "tz": "Pacific/Honolulu"}],
     "world": [{"name": "London", "lat": 51.5074, "lon": -0.1278, "tz": "Europe/London"}],
+    "ski": [{"name": "Alta", "lat": 40.5884, "lon": -111.6386, "base_ft": 8530, "summit_ft": 10550},
+            {"name": "Brian Head", "lat": 37.702, "lon": -112.85, "base_ft": 9600, "summit_ft": 10970}],
 }
 GRID = {w.grid_key(p["lat"], p["lon"]): {"office": "SLC", "gridX": 1, "gridY": 1, "name": p["name"]}
-        for p in [CFG["slc"], *CFG["utah_map"], *CFG["nation"]]}
+        for p in [CFG["slc"], *CFG["utah_map"], *CFG["nation"], *CFG["ski"]]}
 
 
 class FakeClient:
@@ -511,6 +617,8 @@ class FakeClient:
         self.seen.append(url)
         if any(fragment in url for fragment in self.down):
             raise w.FetchError("HTTP 503", 503)
+        if url.startswith("https://api.weather.gov/gridpoints") and not url.endswith("/forecast"):
+            return fixture("nws_gridpoint_alta.json")
         if url.startswith("https://api.weather.gov/gridpoints"):
             return fixture("nws_forecast_slc.json")
         if "api.met.no" in url:
@@ -536,7 +644,7 @@ def collect(prev=None, grid=None, client=None, key=None, now=NOW):
 def test_full_run_produces_the_contract_shape():
     c, doc = collect()
     assert list(doc) == ["generated", "today", "slc", "almanac", "air_quality", "rivers", "utah_map",
-                         "utah_yesterday", "utah_extended", "nation", "world", "updated", "errors"]
+                         "utah_yesterday", "utah_extended", "ski", "nation", "world", "updated", "errors"]
     assert doc["generated"] == "2026-11-19T16:50:00Z" and doc["today"] == "2026-11-19"
     assert doc["air_quality"] is None and doc["updated"]["air_quality"] is None  # no key: not an error
     assert c.failed == [] and doc["errors"] == []
@@ -547,6 +655,10 @@ def test_full_run_produces_the_contract_shape():
     assert doc["utah_yesterday"]["cities"][0]["hi"] == 29
     assert doc["utah_extended"]["days"] == [{"date": "2026-11-20", "label": "Fri."}, {"date": "2026-11-21", "label": "Sat."}]
     assert doc["nation"]["cities"][0]["days"][0]["hi"] == 47 and len(doc["world"]["cities"][0]["days"]) == 2
+    assert doc["ski"] == {"days": [{"date": "2026-11-19", "label": "Today"}, {"date": "2026-11-20", "label": "Fri."},
+                                   {"date": "2026-11-21", "label": "Sat."}],
+                          "resorts": [{"name": "Alta", "elev_ft": 9800, "days": [7.3, 13.0, 0.7], "total": 21.0},
+                                      {"name": "Brian Head", "elev_ft": 9800, "days": [7.3, 13.0, 0.7], "total": 21.0}]}
     assert all(doc["updated"][s] == "2026-11-19T16:50:00Z" for s in w.SECTIONS if s != "air_quality")
     json.loads(w.serialize(doc))
 
@@ -631,7 +743,7 @@ def test_world_today_folds_in_the_previous_run_on_the_same_local_day():
 def test_every_section_failing_is_detected():
     client = FakeClient(down=["api.weather.gov", "api.met.no", "rcc-acis", "usgs.gov", "airnowapi"])
     c, doc = collect(client=client, key="K")
-    assert sorted(c.failed) == sorted(c.attempted) and len(c.attempted) == 9
+    assert sorted(c.failed) == sorted(c.attempted) and len(c.attempted) == 10
     assert all(doc[s] is None for s in w.SECTIONS)
     assert len(doc["errors"]) >= 9
 
@@ -683,3 +795,71 @@ def test_airnow_accepts_renamed_flat_fields():
     # no forecast for today: the next upcoming date wins over a past one, and the category comes from the AQI
     late = w.parse_airnow_area([rows[2], {"dateValid": "2026-11-21", "parameterName": "PM2.5", "aqi": 120}], D("2026-11-20"))
     assert late == {"date": "2026-11-21", "category": "Unhealthy for Sensitive Groups", "pollutant": "PM2.5", "aqi": 120}
+
+
+def ski_failing(prev, now, failing=("Brian Head",)):
+    c = w.Collector(CFG, prev, copy.deepcopy(GRID), now, FakeClient(), None)
+    c.fetch_all_ski()
+    for name in failing:
+        c.ski[name] = w.FetchError("HTTP 503", 503)
+    c.section("ski", c.build_ski)
+    return c
+
+
+def test_ski_one_resort_failing_is_null_without_history():
+    c = ski_failing({}, NOW)
+    alta, head = c.out["ski"]["resorts"]
+    assert alta["total"] == 21.0
+    assert head == {"name": "Brian Head", "elev_ft": None, "days": [None, None, None], "total": None}
+    assert c.errors == ["ski/Brian Head: HTTP 503"] and c.failed == []   # a resort is not a failed section
+    assert c.updated["ski"] == "2026-11-19T16:50:00Z"
+
+
+def test_ski_one_resort_failing_carries_the_previous_row_for_the_same_days():
+    _, first = collect()
+    first["ski"]["resorts"][1] = {"name": "Brian Head", "elev_ft": 10200, "days": [6.3, 2.5, 0.0], "total": 8.8}
+    c = ski_failing(first, NOW + timedelta(hours=1))
+    assert c.out["ski"]["resorts"][1] == first["ski"]["resorts"][1]
+    assert c.errors == ["ski/Brian Head: HTTP 503"]
+    # the next morning the columns are other dates, so yesterday's numbers must not be shown under them
+    c = ski_failing(first, NOW + timedelta(hours=20))
+    assert c.out["ski"]["resorts"][1]["days"] == [None, None, None]
+    # and a carried row older than a day is dropped like any other
+    c = ski_failing(first, NOW + timedelta(hours=30))
+    assert c.out["ski"]["resorts"][1]["total"] is None
+
+
+def test_ski_every_resort_failing_fails_the_section_and_carries_it():
+    _, first = collect()
+    c, doc = collect(prev=first, client=FakeClient(down=["gridpoints/SLC/1,1"]), now=NOW + timedelta(hours=1))
+    assert "ski" in c.failed and doc["ski"] == first["ski"] and doc["updated"]["ski"] == first["updated"]["ski"]
+    assert "ski: every resort failed" in doc["errors"] and "ski/Alta: HTTP 503" in doc["errors"]
+
+
+def test_ski_fetch_uses_the_cached_cell_and_a_long_timeout():
+    seen = []
+
+    class Client(FakeClient):
+        def get_json(self, url, body=None, timeout=30, retries=3):
+            seen.append((url, timeout))
+            return super().get_json(url, body, timeout, retries)
+    grid = {"40.5884,-111.6386": {"office": "SLC", "gridX": 108, "gridY": 167, "name": "Alta"}}
+    blocks, metres = w.fetch_ski(Client(), grid, threading.Lock(), CFG["ski"][0])
+    assert seen == [("https://api.weather.gov/gridpoints/SLC/108,167", 60)]
+    assert metres == 2987.04 and len(blocks) == 30
+
+
+def test_ski_fetch_looks_the_cell_up_again_once_when_it_is_gone():
+    class Client(FakeClient):
+        def get_json(self, url, body=None, timeout=30, retries=3):
+            if "/points/" in url:
+                self.seen.append(url)
+                return fixture("nws_points_slc.json")
+            if url.endswith("/100,175") and not self.seen:
+                self.seen.append("gone")
+                raise w.FetchError("HTTP 404", 404)
+            return super().get_json(url, body, timeout, retries)
+    client = Client()
+    grid = {"40.5884,-111.6386": {"office": "SLC", "gridX": 100, "gridY": 175, "name": "Alta"}}
+    w.fetch_ski(client, grid, threading.Lock(), CFG["ski"][0])
+    assert client.seen[0] == "gone" and "/points/40.5884,-111.6386" in client.seen[1]

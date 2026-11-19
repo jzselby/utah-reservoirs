@@ -97,6 +97,13 @@
   "near": "Cedar City, UT",
   "office": "SLC"
  },
+ "37.7020,-112.8500": {
+  "gridX": 49,
+  "gridY": 42,
+  "name": "Brian Head",
+  "near": "Brian Head, UT",
+  "office": "SLC"
+ },
  "37.7749,-122.4194": {
   "gridX": 85,
   "gridY": 105,
@@ -202,6 +209,13 @@
   "near": "Provo, UT",
   "office": "SLC"
  },
+ "40.3900,-111.5800": {
+  "gridX": 109,
+  "gridY": 157,
+  "name": "Sundance",
+  "near": "Sundance, UT",
+  "office": "SLC"
+ },
  "40.4555,-109.5287": {
   "gridX": 68,
   "gridY": 168,
@@ -221,6 +235,48 @@
   "gridY": 167,
   "name": "Tooele",
   "near": "Tooele, UT",
+  "office": "SLC"
+ },
+ "40.5750,-111.6500": {
+  "gridX": 108,
+  "gridY": 166,
+  "name": "Snowbird",
+  "near": "Alta, UT",
+  "office": "SLC"
+ },
+ "40.5884,-111.6386": {
+  "gridX": 108,
+  "gridY": 167,
+  "name": "Alta",
+  "near": "Alta, UT",
+  "office": "SLC"
+ },
+ "40.5920,-111.5780": {
+  "gridX": 110,
+  "gridY": 166,
+  "name": "Brighton",
+  "near": "Brighton, UT",
+  "office": "SLC"
+ },
+ "40.6240,-111.5900": {
+  "gridX": 110,
+  "gridY": 168,
+  "name": "Solitude",
+  "near": "Brighton, UT",
+  "office": "SLC"
+ },
+ "40.6250,-111.4900": {
+  "gridX": 113,
+  "gridY": 168,
+  "name": "Deer Valley",
+  "near": "Park City, UT",
+  "office": "SLC"
+ },
+ "40.6400,-111.5200": {
+  "gridX": 112,
+  "gridY": 168,
+  "name": "Park City",
+  "near": "Park City, UT",
   "office": "SLC"
  },
  "40.6461,-111.4980": {
@@ -258,11 +314,25 @@
   "near": "Dutch John, UT",
   "office": "GJT"
  },
+ "41.2050,-111.8750": {
+  "gridX": 103,
+  "gridY": 195,
+  "name": "Snowbasin",
+  "near": "Ogden, UT",
+  "office": "SLC"
+ },
  "41.2230,-111.9738": {
   "gridX": 100,
   "gridY": 197,
   "name": "Ogden",
   "near": "Ogden, UT",
+  "office": "SLC"
+ },
+ "41.3800,-111.7700": {
+  "gridX": 108,
+  "gridY": 203,
+  "name": "Powder Mountain",
+  "near": "Wolf Creek, UT",
   "office": "SLC"
  },
  "41.7370,-111.8338": {
@@ -278,6 +348,13 @@
   "name": "Chicago",
   "near": "Chicago, IL",
   "office": "LOT"
+ },
+ "41.9650,-111.5450": {
+  "gridX": 119,
+  "gridY": 229,
+  "name": "Beaver Mountain",
+  "near": "Garden, UT",
+  "office": "SLC"
  },
  "42.3314,-83.0458": {
   "gridX": 66,
