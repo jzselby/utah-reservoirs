@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Utah reservoir levels</title>
-<meta name="description" content="How full are Utah's ten largest reservoirs? Daily storage readings, compared with last week, last year and the 1991–2020 typical level.">
+<meta name="description" content="How full are Utah's major reservoirs? Daily storage readings, compared with last week, last year and the 1991–2020 typical level.">
 <meta name="color-scheme" content="light dark">
 <style>
 :root {
@@ -188,7 +188,7 @@ footer { margin-top: 32px; font-size: 13px; color: var(--text-2); }
 <div class="wrap">
   <header class="top">
     <h1>Utah reservoir levels</h1>
-    <p class="dek">How full are the state's ten largest reservoirs, and how does that compare with last week, last year and a typical year?</p>
+    <p class="dek">How full are the state's major reservoirs, and how does that compare with last week, last year and a typical year?</p>
     <p class="asof">Latest reading: <span id="asof" class="num">loading…</span></p>
     <p class="lag">Readings are published daily and typically lag one to two days. Two reservoirs, Bear Lake and Sevier Bridge, report only monthly figures.</p>
   </header>
@@ -200,7 +200,7 @@ footer { margin-top: 32px; font-size: 13px; color: var(--text-2); }
     <section aria-labelledby="tiles-h">
       <h2 id="tiles-h" class="sr">Combined storage</h2>
       <div class="tiles" id="tiles"></div>
-      <p class="note">Both figures are shown because Lake Powell alone holds more water than the other nine reservoirs combined, and it is shared with Arizona and managed largely for the Colorado River system. Leaving it out gives a clearer picture of reservoirs that mostly serve Utah.</p>
+      <p class="note">Both figures are shown because Lake Powell alone holds more water than all the others combined, and it is shared with Arizona and managed largely for the Colorado River system. Leaving it out gives a clearer picture of reservoirs that mostly serve Utah.</p>
     </section>
 
     <div class="filters" role="group" aria-labelledby="range-lbl">
@@ -306,7 +306,7 @@ footer { margin-top: 32px; font-size: 13px; color: var(--text-2); }
   function renderTiles(d) {
     var host = $('tiles');
     host.textContent = '';
-    [['Ten largest reservoirs combined', d.totals.all], ['Nine reservoirs excluding Lake Powell', d.totals.ex_powell]].forEach(function (x) {
+    [['All ' + d.reservoirs.length + ' tracked reservoirs combined', d.totals.all], [(d.reservoirs.length - 1) + ' reservoirs excluding Lake Powell', d.totals.ex_powell]].forEach(function (x) {
       var t = x[1], tile = el('div', 'tile');
       tile.appendChild(el('h3', null, x[0])).style.cssText = 'font-size:14px;font-weight:600;color:var(--text-2)';
       var big = el('div', 'big num', t && isNum(t.pct) ? fmtPct(t.pct) + ' full' : 'Not available');
@@ -656,7 +656,7 @@ footer { margin-top: 32px; font-size: 13px; color: var(--text-2); }
       tb.appendChild(tr);
     });
     // totals
-    [['Ten largest combined', d.totals && d.totals.all], ['Excluding Lake Powell', d.totals && d.totals.ex_powell]].forEach(function (x) {
+    [['All tracked reservoirs combined', d.totals && d.totals.all], ['Excluding Lake Powell', d.totals && d.totals.ex_powell]].forEach(function (x) {
       var s = x[1]; if (!s) return;
       var tr = el('tr'); var th = el('th', null, x[0]); th.scope = 'row'; tr.appendChild(th);
       tr.appendChild(el('td', 't', ''));

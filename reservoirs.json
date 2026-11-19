@@ -8,5 +8,7 @@
   {"id": "sevier-bridge", "name": "Sevier Bridge Reservoir (Yuba)", "location": "Juab–Sanpete counties", "nrcs": "10218500:UT:BOR", "usbr": null, "capacity_af": 236000, "cadence": "monthly"},
   {"id": "willard-bay", "name": "Willard Bay", "location": "Box Elder County", "nrcs": "10140800:UT:BOR", "usbr": "925", "capacity_af": 215000, "cadence": "daily"},
   {"id": "starvation", "name": "Starvation Reservoir", "location": "Duchesne County", "nrcs": "09UT02JJ:UT:BOR", "usbr": "928", "capacity_af": 164118, "cadence": "daily"},
-  {"id": "deer-creek", "name": "Deer Creek Reservoir", "location": "Wasatch County", "nrcs": "09UT06JJ:UT:BOR", "usbr": "953", "capacity_af": 149700, "cadence": "daily"}
+  {"id": "deer-creek", "name": "Deer Creek Reservoir", "location": "Wasatch County", "nrcs": "09UT06JJ:UT:BOR", "usbr": "953", "capacity_af": 149700, "cadence": "daily"},
+  {"id": "pineview", "name": "Pineview Reservoir", "location": "Weber County", "nrcs": "10139000:UT:BOR", "usbr": "946", "capacity_af": 110100, "cadence": "daily"},
+  {"id": "rockport", "name": "Rockport Reservoir", "location": "Summit County", "nrcs": "10129400:UT:BOR", "usbr": "947", "capacity_af": 60900, "cadence": "daily"}
 ]

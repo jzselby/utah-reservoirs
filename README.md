@@ -1,6 +1,6 @@
 # Utah reservoir levels
 
-A public web page showing how full Utah's ten largest reservoirs are, with comparisons to last week, last year and the 1991-2020 typical level for the date. The page is a single static file (`public/index.html`) that reads `public/data/site.json`.
+A public web page showing how full Utah's major reservoirs are, with comparisons to last week, last year and the 1991-2020 typical level for the date. The page is a single static file (`public/index.html`) that reads `public/data/site.json`.
 
 ## How data flows
 

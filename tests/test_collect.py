@@ -342,7 +342,7 @@ def test_date_helpers():
 
 def test_config_matches_spec():
     rs = c.load_config()
-    assert len(rs) == 10 and {r.cadence for r in rs} == {"daily", "monthly"}
+    assert len({r.id for r in rs}) == len(rs) >= 10 and {r.cadence for r in rs} == {"daily", "monthly"}
     assert [r.id for r in rs if not r.daily] == ["bear-lake", "sevier-bridge"]
     assert next(r for r in rs if r.id == "lake-powell").capacity_af == 23314000
 
