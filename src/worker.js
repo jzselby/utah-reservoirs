@@ -78,8 +78,9 @@ export async function route(request, asset) {
   }
 
   if (host === DOMAIN || host === `www.${DOMAIN}`) {
-    // Deliberately empty for now.
-    return path === "/" ? asset("/landing/") : asset("/__missing__");
+    // The project list, plus the fonts it loads.
+    if (path === "/") return asset("/landing/");
+    return path.startsWith("/fonts/") ? asset(path) : asset("/__missing__");
   }
 
   // The workers.dev address keeps the original layout: reservoirs at /, weather at /weather/.
