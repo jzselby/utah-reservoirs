@@ -348,6 +348,12 @@ def build_outlook(periods: list[dict], today: date, met_days: dict[date, dict]) 
         v = nws_day(periods, d)
         if v["hi"] is not None or v["lo"] is not None:
             code = code_from_nws(v["short"])
+            # NWS's last day usually has a daytime period but no night; borrow that one number.
+            m = met_days.get(d) or {}
+            if v["hi"] is None:
+                v["hi"] = m.get("hi")
+            if v["lo"] is None:
+                v["lo"] = m.get("lo")
             out.append({"date": d.isoformat(), "day": d.strftime("%A"), "hi": v["hi"], "lo": v["lo"],
                         "text": v["short"], "icon": icon_for(code), "source": "nws"})
             continue
@@ -364,7 +370,7 @@ def build_outlook(periods: list[dict], today: date, met_days: dict[date, dict]) 
 def outlook_needs_met(periods: list[dict], today: date) -> bool:
     for i in range(1, OUTLOOK_DAYS + 1):
         v = nws_day(periods, today + timedelta(days=i))
-        if v["hi"] is None and v["lo"] is None:
+        if v["hi"] is None or v["lo"] is None:
             return True
     return False
 
@@ -533,6 +539,13 @@ def extremes_of(rows: list[dict]) -> dict:
         if is_number(r.get("pcp")) and r.get("pcp_flag") != "A" and (best["wettest"] is None or r["pcp"] > best["wettest"][0]):
             best["wettest"] = (r["pcp"], r["station"])
     out = {k: ({"value": b[0], "station": b[1]} if b else None) for k, b in best.items()}
+    reporting = [r for r in rows if r.get("hi") is not None]
+    no_amount = [r for r in reporting if r.get("pcp") is None]
+    if reporting and len(no_amount) > len(reporting) / 4:
+        # On a wet day most airports cannot give a same-day amount; naming a "wettest" from the
+        # few that can would crown whichever station happened to report.
+        out["wettest"] = None
+        return out
     if out["wettest"] and out["wettest"]["value"] <= 0:
         # Same-day observations often cannot give an amount where it rained (pcp None). Calling the
         # state dry on the strength of the stations that could report would be wrong, so say nothing.

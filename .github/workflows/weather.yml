@@ -1,8 +1,12 @@
 name: Update weather data
 
-# Started once a day by the Cloudflare Worker's cron (src/worker.js) to prepare the next
-# day's edition. No GitHub schedule: it never fired here, and extra runs would rewrite an edition.
+# Prepares the next day's edition at about 6 p.m. Mountain. The Cloudflare Worker's cron
+# (src/worker.js) is meant to start it; GitHub's own schedule is the backup, since each has
+# failed to fire at times. A second run the same evening only refreshes the same edition.
 on:
+  schedule:
+    - cron: "23 1 * * *"
+    - cron: "23 3 * * *"
   workflow_dispatch:
 
 permissions:
