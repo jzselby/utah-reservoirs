@@ -1,8 +1,8 @@
 name: Update reservoir data
 
 on:
-  schedule:
-    - cron: "23 1-22/3 * * *"
+  # Started every three hours by the Cloudflare Worker's cron (src/worker.js); GitHub's own
+  # schedule ran hours late here, so it is not used.
   workflow_dispatch:
     inputs:
       backfill:

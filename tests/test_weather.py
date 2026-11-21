@@ -720,7 +720,7 @@ def test_the_evening_run_prepares_tomorrows_paper():
     assert doc["almanac"]["date"] == "2026-11-18" and doc["almanac"]["through"] == "5 p.m."
     assert (doc["almanac"]["high"], doc["almanac"]["low"]) == (47, 32) and c.sources["almanac"] == "nws-cli"
     y = doc["utah_yesterday"]
-    assert y["date"] == "2026-11-18" and y["through"] == "4 p.m."           # the Moab report is valid as of 4 p.m.
+    assert y["date"] == "2026-11-18" and y["through"] == "5 p.m."           # the typical cutoff; Moab's is 4 p.m.
     by = {x["name"]: x for x in y["cities"]}
     assert by["Moab"] == {"name": "Moab", "hi": 50, "lo": 32, "pcp": 0.0}   # the climate report
     assert by["Ogden"]["hi"] == 45 and by["Ogden"]["lo"] == 30              # observations

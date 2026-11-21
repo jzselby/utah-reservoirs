@@ -1649,8 +1649,10 @@ class Collector:
         self.sources["utah_yesterday"] = "+".join(sorted(used))
         out = {"date": self.day.isoformat(), **extremes_of(rows), "cities": cities}
         if cutoffs:
-            earliest = min(cutoffs).astimezone(DENVER)
-            out["through"] = ap_clock(earliest.hour, earliest.minute)
+            # The typical cutoff, to the hour. The earliest would let one station that went quiet
+            # in the morning mislabel a table whose other stations ran to press time.
+            typical = sorted(cutoffs)[len(cutoffs) // 2].astimezone(DENVER)
+            out["through"] = ap_clock(typical.hour, 0)
         return out
 
     # -- the run ---------------------------------------------------------------
