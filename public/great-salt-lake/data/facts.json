@@ -20,6 +20,7 @@
   "outflows": {
     "evap": {
       "title": "Evaporation",
+      "short": "2.7M af a year",
       "figures": [
         { "value": "2.73 million", "label": "acre-feet a year, 1989 to 2024 average" },
         { "value": "No outlet", "label": "the only natural way water leaves" }

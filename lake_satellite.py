@@ -3,10 +3,11 @@
 
     python lake_satellite.py 2026-11-12
 
-Writes public/great-salt-lake/data/lake.jpg (true colour, in the page's map projection) and
+Writes public/great-salt-lake/data/lake.jpg (true colour, in the page's map projection),
+water.json (the open-water outline the diagram map draws) and
 satellite.json beside it (scene date, water area inside the 4,200 ft shoreline).
 Run by hand when a newer cloud-free pass is wanted; not scheduled.
-Needs: pip install rasterio numpy pillow scipy
+Needs: pip install rasterio numpy pillow scipy shapely
 Imagery: Copernicus Sentinel-2 via the Element 84 Earth Search STAC on AWS.
 """
 import json, os, sys, urllib.request
@@ -80,3 +81,38 @@ res = {"date": date, "scenes": [f["id"] for f in items],
        "footprint4200SqMi": round(sqmi(shore)), "method": "Sentinel-2 near-infrared band (B08) below 0.09 reflectance, largest connected water body"}
 json.dump(res, open(os.path.join(os.path.dirname(out_prefix), "satellite.json"), "w"), indent=1)
 print(res, file=sys.stderr)
+
+# ---- trace open water into outlines for the diagram map
+from rasterio.features import shapes
+from shapely.geometry import shape, box, Polygon
+from shapely.ops import unary_union
+clean = ndimage.binary_closing(ndimage.binary_opening(water, iterations=1), iterations=2)
+clab, ck = ndimage.label(clean)
+csizes = ndimage.sum(clean, clab, range(1, ck + 1))
+corder = np.argsort(csizes)[::-1]
+def outline(mask):
+    parts = [shape(g) for g, v in shapes(mask.astype("uint8"), mask=mask, transform=dst_t) if v == 1]
+    return unary_union(parts).buffer(0.0012).buffer(-0.0012).simplify(0.0012)
+def rings(g):
+    polys = [g] if g.geom_type == "Polygon" else [p for p in getattr(g, "geoms", []) if p.geom_type == "Polygon"]
+    out = []
+    for p in polys:
+        if p.area < 3e-5: continue
+        out.append([[round(x, 4), round(y, 4)] for x, y in p.exterior.coords])
+        out += [[[round(x, 4), round(y, 4)] for x, y in h.coords] for h in p.interiors if Polygon(h).area > 2e-5]
+    return out
+lake = outline(clab == corder[0] + 1)
+foot = unary_union([Polygon(r).buffer(0) for r in geo["shore4200"] if len(r) > 3]).buffer(0.01)
+other = []
+for i in corder[1:40]:
+    if csizes[i] > 900:                       # ponds and bays larger than about 1.7 sq mi
+        g = outline(clab == i + 1)
+        if g.intersects(foot): other += rings(g)
+# North arm: north of the railroad causeway and west of Promontory. Water north of the causeway
+# line but east of Promontory is Bear River Bay, which drains to the south arm; draw it as a bay.
+PROMONTORY = -112.46
+other += rings(lake.intersection(box(PROMONTORY, 41.2205, -111, 43)))
+wat = {"date": date, "north": rings(lake.intersection(box(-114, 41.2205, PROMONTORY, 43))),
+       "south": rings(lake.intersection(box(-114, 40, -111, 41.2205))), "other": other}
+json.dump(wat, open(os.path.join(os.path.dirname(out_prefix), "water.json"), "w"), separators=(",", ":"))
+print("water.json", {k: len(v) for k, v in wat.items() if k != "date"}, file=sys.stderr)

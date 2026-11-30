@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>State of the Great Salt Lake</title>
-<meta name="description" content="How low is the Great Salt Lake? Live lake level, every river that feeds it, a current satellite view and how much water it would take to refill it.">
+<meta name="description" content="How low is the Great Salt Lake? Live lake level, every river that feeds it, a current map of the water and how much it would take to refill it.">
 <meta name="color-scheme" content="light dark">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,6 +18,7 @@
   --south:#257de0; --north:#d85f92; --flow:#257de0; --norm:#c3cdd1;
   --b1:#257de0; --b2:#f47230; --b3:#00b894; --b4:#f2a600; --b5:#ee7fac;
   --good:#0aac23; --warning:#fbb315; --serious:#f18a59; --critical:#dc3c3d; --band:rgba(10,172,35,.14);
+  --g-land:#e4e8e3; --g-playa:#dcd2bd; --g-playa-line:#b9ab90; --g-south:#2f86a8; --g-north:#c4677f; --g-pond:#8fb7c4; --g-river:#2a7dc4; --g-out:#e2622b;
   --map-ink:#ffffff; --map-halo:#06141c; --map-river:#7fd0ff; --map-in:#39a7ff; --map-out:#ff8a3d; --map-int:#c9d3d8;
   --display:"Bricolage Grotesque","Avenir Next","Segoe UI",sans-serif;
   --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
@@ -27,15 +28,18 @@
   --accent:#6cc5d8; --playa:#6a6250; --water:#3d93b3;
   --south:#338ced; --north:#e24d8b; --flow:#338ced; --norm:#3a4a52;
   --b1:#338ced; --b2:#e76624; --b3:#00a888; --b4:#d28e05; --b5:#e24d8b;
+  --g-land:#1a262c; --g-playa:#5d5646; --g-playa-line:#857b63; --g-south:#2f8fb3; --g-north:#b85873; --g-pond:#3f6c7c; --g-river:#58a9e0; --g-out:#f0804a;
   --band:rgba(10,172,35,.2); color-scheme:dark } }
 :root[data-theme="dark"]{
   --bg:#0e161a; --surface:#162127; --sunk:#1d2a31; --ink:#e7eef0; --ink2:#a5b3ba; --ink3:#7d8c93; --rule:#2b3a41;
   --accent:#6cc5d8; --playa:#6a6250; --water:#3d93b3;
   --south:#338ced; --north:#e24d8b; --flow:#338ced; --norm:#3a4a52;
   --b1:#338ced; --b2:#e76624; --b3:#00a888; --b4:#d28e05; --b5:#e24d8b;
+  --g-land:#1a262c; --g-playa:#5d5646; --g-playa-line:#857b63; --g-south:#2f8fb3; --g-north:#b85873; --g-pond:#3f6c7c; --g-river:#58a9e0; --g-out:#f0804a;
   --band:rgba(10,172,35,.2); color-scheme:dark }
 
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--body);-webkit-font-smoothing:antialiased}
 .wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.08;letter-spacing:-.01em}
@@ -67,11 +71,12 @@ header.top{padding-block:30px 24px}
 .mapgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:start}
 @media (max-width:900px){.mapgrid{grid-template-columns:minmax(0,1fr)}}
 .mapbox{background:var(--map-halo);border-radius:12px;overflow:hidden;position:relative}
+.mapbox.dg{background:var(--g-land);border:1px solid var(--rule)}
 .mapbox svg{display:block;width:100%;height:auto}
 .maptools{position:absolute;top:10px;right:10px;display:flex;gap:6px}
-.maptools button{font:500 .76rem var(--body);padding:5px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.55);background:rgba(6,20,28,.62);color:#fff;cursor:pointer}
-.maptools button[aria-pressed="true"]{background:#fff;color:#06141c;border-color:#fff}
-.maptools button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.maptools button{font:500 .76rem var(--body);padding:5px 10px;border-radius:999px;border:1px solid var(--ink3);background:var(--surface);color:var(--ink);cursor:pointer}
+.maptools button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.maptools button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:.78rem;color:var(--ink2)}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .lg{width:11px;height:11px;display:inline-block;flex:none;border:1.5px solid var(--ink)}
@@ -86,6 +91,11 @@ header.top{padding-block:30px 24px}
 .m-credit{font-family:var(--body);font-weight:400;fill:var(--map-ink);opacity:.55}
 .chipbg{fill:var(--map-halo);fill-opacity:.82;stroke:var(--map-ink);stroke-opacity:.22;stroke-width:1}
 .chipbg.on{fill-opacity:1;stroke-opacity:.95;stroke-width:1.5}
+.dg .m-label,.dg .m-val{fill:var(--ink)}
+.dg .m-place{fill:var(--ink2);opacity:1}
+.dg .m-credit{fill:var(--ink3);opacity:1}
+.dg .chipbg{fill:var(--surface);fill-opacity:.94;stroke:var(--ink3);stroke-opacity:.6}
+.dg .chipbg.on{fill-opacity:1;stroke:var(--ink);stroke-opacity:1}
 .hit{cursor:pointer}
 .hit:focus{outline:none}
 .hit .ring{transition:stroke-width .15s}
@@ -234,11 +244,20 @@ footer{padding-block:22px 46px;border-top:1px solid var(--rule);font-size:.8rem;
   <div class="sec-head"><span class="eyebrow">The lake today · select a marker</span></div>
   <div class="mapgrid">
     <div>
-      <div class="mapbox">
+      <div class="mapbox" id="mapbox">
         <svg id="map" viewBox="0 0 640 800" role="group" aria-label="Satellite map of the Great Salt Lake with river gauges, lake gauges and outflows"></svg>
-        <div class="maptools"><button type="button" id="tgLabels" aria-pressed="true">Labels</button></div>
+        <div class="maptools"><button type="button" id="tgSat" aria-pressed="false">Satellite</button><button type="button" id="tgLabels" aria-pressed="true">Labels</button></div>
       </div>
-      <div class="legend">
+      <div class="legend" id="legDg">
+        <span><i class="sw" style="background:var(--g-south)"></i>South arm</span>
+        <span><i class="sw" style="background:var(--g-north)"></i>North arm, saltier</span>
+        <span><i class="sw" style="background:var(--g-pond)"></i>Shallow bays and ponds</span>
+        <span><i class="sw" style="background:var(--g-playa);outline:1px solid var(--g-playa-line)"></i>Lakebed below 4,200 ft, the long-term average</span>
+        <span><i class="lg c" style="background:var(--g-river)"></i>River: width shows this water year's volume; percent is of a median year</span>
+        <span><i class="lg" style="background:var(--ink)"></i>Lake gauge</span>
+        <span><i class="lg t" style="border-bottom-color:var(--g-out)"></i>Outflow</span>
+      </div>
+      <div class="legend" id="legSat" hidden>
         <span><i class="lg c" style="background:var(--map-in)"></i>River inflow</span>
         <span><i class="lg" style="background:var(--surface)"></i>Lake level gauge</span>
         <span><i class="lg t"></i>Outflow</span>
@@ -308,10 +327,10 @@ function showTip(ev,html){tip.innerHTML=html;tip.hidden=false;const w=tip.offset
 function hideTip(){tip.hidden=true}
 const srcLink=s=>s&&/^https:\/\//.test(s.url||"")?` <a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label||"Source")}</a>`:"";
 
-let G,GEO,F,SAT,sel="south",range="all",showShore=true,showLabels=true;
+let G,GEO,F,SAT,WAT,sel="south",range="all",showLabels=true,mapMode="dg";
 const getJ=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u+" "+r.status);return r.json()});
-Promise.all([getJ("data/gauges.json"),getJ("data/geometry.json"),getJ("data/facts.json"),getJ("data/satellite.json").catch(()=>null)])
-.then(([g,geo,f,sat])=>{G=g;GEO=geo;F=f;SAT=sat;prep();renderAll();let t;addEventListener("resize",()=>{clearTimeout(t);t=setTimeout(()=>{drawMap();drawHistory();drawRivers();renderFacts()},150)})})
+Promise.all([getJ("data/gauges.json"),getJ("data/geometry.json"),getJ("data/facts.json"),getJ("data/satellite.json").catch(()=>null),getJ("data/water.json").catch(()=>null)])
+.then(([g,geo,f,sat,wat])=>{G=g;GEO=geo;F=f;SAT=sat;WAT=wat;prep();renderAll();let t;addEventListener("resize",()=>{clearTimeout(t);t=setTimeout(()=>{drawMap();drawHistory();drawRivers();renderFacts()},150)})})
 .catch(e=>{$("#panel").innerHTML='<p>The gauge data did not load ('+esc(e.message)+'). Reload the page to try again.</p>';$("#statusPill span").textContent="Data unavailable"});
 
 /* ---------- derived data ---------- */
@@ -361,41 +380,55 @@ const pathOf=(rings,close)=>rings.map(r=>r.map((p,i)=>{const [x,y]=px(p[0],p[1])
 const ringArea=r=>{let a=0;for(let i=0;i<r.length-1;i++)a+=r[i][0]*r[i+1][1]-r[i+1][0]*r[i][1];return Math.abs(a)/2};
 
 function drawMap(){
-  const svg=$("#map");svg.textContent="";
+  const svg=$("#map"),sat=mapMode==="sat"||!WAT;svg.textContent="";svg.setAttribute("class",sat?"":"dg");
+  $("#mapbox").classList.toggle("dg",!sat);$("#legSat").hidden=!sat;$("#legDg").hidden=sat;
   // labels are sized in screen pixels, so they stay readable when the map is narrow
   const k=P.W/Math.max(280,svg.clientWidth||P.W),compact=k>1.25,fs=Math.max(11.5,11*k),u=fs/11.5;
-  const defs=el("defs",{},svg);
-  el("feGaussianBlur",{stdDeviation:5},el("filter",{id:"soft",x:"-5%",y:"-5%",width:"110%",height:"110%"},defs));
-  const mask=el("mask",{id:"lakeMask",maskUnits:"userSpaceOnUse",x:0,y:0,width:P.W,height:P.H},defs);
-  const mg=el("g",{filter:"url(#soft)"},mask);
-  GEO.shore4200.forEach(r=>el("path",{d:pathOf([r],true),fill:"#fff",stroke:"#fff","stroke-width":5,"stroke-linejoin":"round"},mg));
-  // surroundings: same image, greyed and dimmed. Lake footprint: full colour.
-  el("rect",{x:0,y:0,width:P.W,height:P.H,fill:"var(--map-halo)"},svg);
-  el("image",{href:"data/lake.jpg",x:0,y:0,width:P.W,height:P.H,preserveAspectRatio:"none",opacity:.3,style:"filter:grayscale(1)"},svg);
-  el("image",{href:"data/lake.jpg",x:0,y:0,width:P.W,height:P.H,preserveAspectRatio:"none",mask:"url(#lakeMask)"},svg);
+  const C=sat?{inn:"var(--map-in)",out:"var(--map-out)",ring:"var(--map-ink)",gauge:"var(--map-ink)",gring:"var(--map-halo)",int:"var(--map-int)",river:"var(--map-river)",dash:"var(--map-ink)",evap:"var(--map-ink)"}
+             :{inn:"var(--g-river)",out:"var(--g-out)",ring:"var(--surface)",gauge:"var(--ink)",gring:"var(--surface)",int:"var(--ink3)",river:"var(--g-river)",dash:"var(--surface)",evap:"var(--g-out)"};
+  if(sat){
+    const defs=el("defs",{},svg);
+    el("feGaussianBlur",{stdDeviation:5},el("filter",{id:"soft",x:"-5%",y:"-5%",width:"110%",height:"110%"},defs));
+    const mg=el("g",{filter:"url(#soft)"},el("mask",{id:"lakeMask",maskUnits:"userSpaceOnUse",x:0,y:0,width:P.W,height:P.H},defs));
+    GEO.shore4200.forEach(r=>el("path",{d:pathOf([r],true),fill:"#fff",stroke:"#fff","stroke-width":5,"stroke-linejoin":"round"},mg));
+    // surroundings: same image, greyed and dimmed. Lake footprint: full colour.
+    el("rect",{x:0,y:0,width:P.W,height:P.H,fill:"var(--map-halo)"},svg);
+    el("image",{href:"data/lake.jpg",x:0,y:0,width:P.W,height:P.H,preserveAspectRatio:"none",opacity:.3,style:"filter:grayscale(1)"},svg);
+    el("image",{href:"data/lake.jpg",x:0,y:0,width:P.W,height:P.H,preserveAspectRatio:"none",mask:"url(#lakeMask)"},svg);
+  } else {
+    // diagram: lakebed inside the 4,200 ft shoreline, then today's water traced from the satellite pass
+    el("rect",{x:0,y:0,width:P.W,height:P.H,fill:"var(--g-land)"},svg);
+    el("path",{d:pathOf(GEO.shore4200,true),fill:"var(--g-playa)",stroke:"var(--g-playa-line)","stroke-width":.8,"fill-rule":"evenodd"},svg);
+    el("path",{d:pathOf(WAT.other,true),fill:"var(--g-pond)","fill-rule":"evenodd"},svg);
+    el("path",{d:pathOf(WAT.south,true),fill:"var(--g-south)","fill-rule":"evenodd"},svg);
+    el("path",{d:pathOf(WAT.north,true),fill:"var(--g-north)","fill-rule":"evenodd"},svg);
+  }
   const inBox=p=>p.some(q=>q[0]>P.lon0-.05&&q[0]<P.lon1+.05&&q[1]>P.lat1-.05&&q[1]<P.lat0+.05);
-  const maxNow=Math.max(...RIV.map(r=>r.d.mean30));
-  RIV.forEach(r=>{const d=pathOf(GEO.rivers[r.geo[0]].filter(inBox),false),w=1.4+2.8*Math.sqrt(r.d.mean30/maxNow);
-    el("path",{d,fill:"none",stroke:"var(--map-river)","stroke-width":w.toFixed(1),"stroke-linecap":"round",opacity:.9},svg);
-    el("path",{d,class:"flowline",stroke:"var(--map-ink)","stroke-width":Math.max(1,w*.4).toFixed(1),opacity:.9},svg)});
+  const maxNow=Math.max(...RIV.map(r=>r.d.mean30)),maxWY=Math.max(...RIV.map(r=>r.wy[1]));
+  RIV.forEach(r=>{const d=pathOf(GEO.rivers[r.geo[0]].filter(inBox),false),
+      w=sat?1.4+2.8*Math.sqrt(r.d.mean30/maxNow):2+5.5*Math.sqrt(r.wy[1]/maxWY);   // diagram: width by water-year volume
+    el("path",{d,fill:"none",stroke:C.river,"stroke-width":w.toFixed(1),"stroke-linecap":"round","stroke-linejoin":"round",opacity:.92},svg);
+    el("path",{d,class:"flowline",stroke:C.dash,"stroke-width":Math.max(1,w*(sat?.36:.24)).toFixed(1),opacity:sat?.9:.75},svg)});
   const txt=(cls,lon,lat,s,size,anchor,dx=0,dy=0)=>{const [x,y]=px(lon,lat);const t=el("text",{class:cls,x:x+dx,y:y+dy,"text-anchor":anchor||"middle","font-size":size},svg);t.textContent=s;return t};
-  [[-112.5,41.02],[-112.33,40.82],[-112.76,41.36]].forEach((q,i)=>{const [x,y]=px(q[0],q[1]);const g=el("g",{transform:`translate(${x},${y}) scale(${u})`},svg);el("path",{d:"M0 7V-6M-4 -2L0 -6L4 -2",fill:"none",stroke:"var(--map-ink)","stroke-width":1.6,"stroke-linecap":"round","stroke-linejoin":"round",class:"evap",style:`animation-delay:${i*.9}s`},g)});
+  [[-112.5,41.02],[-112.3,40.8],[-112.76,41.36]].forEach((q,i)=>{const [x,y]=px(q[0],q[1]);const g=el("g",{transform:`translate(${x},${y}) scale(${sat?u:u*1.5})`},svg);el("path",{d:"M0 8V-6M-4.5 -1.5L0 -6L4.5 -1.5",fill:"none",stroke:C.evap,"stroke-width":sat?1.6:2.1,"stroke-linecap":"round","stroke-linejoin":"round",class:"evap",style:`animation-delay:${i*.9}s`},g)});
   if(showLabels){
     txt("m-water",-112.75,41.46,"NORTH ARM",fs*1.05);txt("m-water",-112.58,41.13,"SOUTH ARM",fs*1.05);
-    if(!compact)[["Salt Lake City",-111.891,40.761,1],["Ogden",-111.973,41.223],["Brigham City",-112.016,41.51]].forEach(c=>{const [x,y]=px(c[1],c[2]);el("circle",{cx:x,cy:y,r:2.2,fill:"var(--map-ink)",opacity:.75},svg);txt("m-place",c[1],c[2],c[0],fs*.9,c[3]?"end":"start",c[3]?-7:7,c[3]?-6:4)});
+    if(!sat&&!compact){txt("m-label",-113.11,41.73,"Exposed lakebed",fs*.95,"start");txt("m-place",-113.11,41.73,"inside the 4,200-ft shoreline",fs*.88,"start",0,fs*1.25)}
+    if(!compact)[["Salt Lake City",-111.891,40.761,1],["Ogden",-111.973,41.223],["Brigham City",-112.016,41.51]].forEach(c=>{const [x,y]=px(c[1],c[2]);el("circle",{cx:x,cy:y,r:2.2,fill:sat?"var(--map-ink)":"var(--ink2)",opacity:.75},svg);txt("m-place",c[1],c[2],c[0],fs*.9,c[3]?"end":"start",c[3]?-7:7,c[3]?-6:4)});
   }
   const kmPerPx=(P.lon1-P.lon0)*111.32*Math.cos((P.lat0+P.lat1)/2*Math.PI/180)/P.W,ten=16.0934/kmPerPx;
-  el("path",{d:`M16 ${P.H-16}h${ten.toFixed(1)}`,fill:"none",stroke:"var(--map-ink)","stroke-width":1.5,opacity:.8},svg);
+  el("path",{d:`M16 ${P.H-16}h${ten.toFixed(1)}`,fill:"none",stroke:sat?"var(--map-ink)":"var(--ink2)","stroke-width":1.5,opacity:.8},svg);
   el("text",{class:"m-place",x:16,y:P.H-22,"font-size":fs*.85},svg).textContent="10 miles";
-  el("text",{class:"m-credit",x:P.W-8,y:P.H-8,"text-anchor":"end","font-size":Math.max(8.5,8*k)},svg).textContent="Copernicus Sentinel-2"+(SAT?", "+dfmt(SAT.date):"");
+  const when=(sat?SAT&&SAT.date:WAT&&WAT.date);
+  el("text",{class:"m-credit",x:P.W-8,y:P.H-8,"text-anchor":"end","font-size":Math.max(8.5,8*k)},svg).textContent=(sat?"Copernicus Sentinel-2":"Water traced from Copernicus Sentinel-2")+(when?", "+dfmt(when):"");
   // markers with label chips. side: r(ight) l(eft) b(elow) a(bove)
   const hit=(id,lon,lat,label,sub,color,shape,side,always)=>{const [x,y]=px(lon,lat),on=sel===id;
     const g=el("g",{class:"hit"+(on?" on":""),tabindex:0,role:"button","aria-label":label+(sub?", "+sub:""),"data-id":id},svg);
     el("circle",{cx:x,cy:y,r:16*u,fill:"transparent"},g);
     const mk=el("g",{transform:`translate(${x},${y}) scale(${Math.min(u,1.5)})`},g);
-    if(shape==="sq")el("rect",{class:"ring",x:-5.5,y:-5.5,width:11,height:11,rx:2,fill:color,stroke:"var(--map-halo)","stroke-width":2},mk);
-    else if(shape==="tri")el("path",{class:"ring",d:"M0 -7.5L7 5.5L-7 5.5Z",fill:color,stroke:"var(--map-ink)","stroke-width":1.8,"stroke-linejoin":"round"},mk);
-    else el("circle",{class:"ring",cx:0,cy:0,r:6,fill:color,stroke:"var(--map-ink)","stroke-width":1.8},mk);
+    if(shape==="sq")el("rect",{class:"ring",x:-5.5,y:-5.5,width:11,height:11,rx:2,fill:color,stroke:C.gring,"stroke-width":2},mk);
+    else if(shape==="tri")el("path",{class:"ring",d:"M0 -7.5L7 5.5L-7 5.5Z",fill:color,stroke:C.ring,"stroke-width":1.8,"stroke-linejoin":"round"},mk);
+    else el("circle",{class:"ring",cx:0,cy:0,r:6,fill:color,stroke:C.ring,"stroke-width":1.8},mk);
     if((showLabels&&(always||!compact))||on){
       const chip=el("g",{class:"chip-g"},g),t=el("text",{class:"m-label","font-size":fs},chip);
       el("tspan",{},t).textContent=label;
@@ -408,14 +441,15 @@ function drawMap(){
       t.setAttribute("x",cx+fs*.6);t.setAttribute("y",cy+ph/2+fs*.35)}
     const go=()=>{sel=id;drawMap();renderPanel()};
     g.addEventListener("click",go);g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}})};
-  const L=G.levels;
-  hit("breach",-112.7664,41.2209,"Causeway breach","","var(--map-int)","dot","b");
-  hit("minerals",-112.276,41.288,"Mineral ponds","","var(--map-out)","tri","b");
-  hit("minerals",-112.62,40.93,"Mineral ponds","","var(--map-out)","tri","b");
-  hit("evap",-112.37,40.93,"Evaporation","","var(--map-out)","tri","b");
-  RIV.forEach(r=>hit(r.id,r.ll[1],r.ll[0],r.short.replace(" River",""),n0(r.d.latest.cfs)+" cfs","var(--map-in)","dot",r.side,true));
-  hit("south",-112.2136,40.7313,"South arm",n1(L.south.latest.ft)+" ft","var(--map-ink)","sq",compact?"l":"b",true);
-  hit("north",-112.4969,41.2552,"North arm",n1(L.north.latest.ft)+" ft","var(--map-ink)","sq",compact?"l":"a",true);
+  const L=G.levels,ev=((F.outflows||{}).evap||{}).short||"";
+  hit("breach",-112.7664,41.2209,"Causeway breach","",C.int,"dot","b");
+  hit("minerals",-112.276,41.288,"Mineral ponds","",C.out,"tri","b");
+  hit("minerals",-112.62,40.93,"Mineral ponds","",C.out,"tri","b");
+  hit("evap",-112.32,40.95,"Evaporation",sat||compact?"":ev,C.out,"tri","b");
+  RIV.forEach(r=>hit(r.id,r.ll[1],r.ll[0],r.short.replace(" River",""),
+    sat?n0(r.d.latest.cfs)+" cfs":compact?n0(r.pctWY*100)+"%":maf(r.wy[1])+" af · "+n0(r.pctWY*100)+"%",C.inn,"dot",!sat&&r.id==="jordan"?"a":r.side,true));
+  hit("south",-112.2136,40.7313,"South arm",n1(L.south.latest.ft)+" ft",C.gauge,"sq",compact||!sat?"l":"b",true);
+  hit("north",-112.4969,41.2552,"North arm",n1(L.north.latest.ft)+" ft",C.gauge,"sq",compact?"l":"a",true);
 }
 function drawArea(){
   const box=$("#areabar");if(!SAT){box.hidden=true;return}box.hidden=false;
@@ -620,7 +654,9 @@ function renderFacts(){
 
 function renderAll(){renderHeader();drawMap();drawArea();renderPanel();drawLadder();drawHistory();drawRivers();renderFacts();
   $("#rangeSeg").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{range=b.dataset.r;$("#rangeSeg").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));drawHistory()}));
-  $("#tgLabels").addEventListener("click",e=>{showLabels=!showLabels;e.currentTarget.setAttribute("aria-pressed",showLabels);drawMap()})}
+  $("#tgLabels").addEventListener("click",e=>{showLabels=!showLabels;e.currentTarget.setAttribute("aria-pressed",showLabels);drawMap()});
+  if(!WAT)$("#tgSat").hidden=true;
+  $("#tgSat").addEventListener("click",e=>{mapMode=mapMode==="sat"?"dg":"sat";e.currentTarget.setAttribute("aria-pressed",mapMode==="sat");drawMap()})}
 })();
 </script>
 </body>
