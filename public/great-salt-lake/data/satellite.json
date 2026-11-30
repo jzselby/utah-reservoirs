@@ -1,0 +1,26 @@
+{
+ "date": "2026-11-12",
+ "scenes": [
+  "S2B_12TUM_20261112_0_L2A",
+  "S2B_12TUL_20261112_0_L2A",
+  "S2A_12TVK_20261112_1_L2A",
+  "S2B_12TUK_20261112_0_L2A",
+  "S2A_12TVL_20261112_1_L2A",
+  "S2A_12TVM_20261112_1_L2A",
+  "S2B_12TVM_20261112_0_L2A",
+  "S2A_12TUK_20261112_1_L2A",
+  "S2A_12TUL_20261112_1_L2A",
+  "S2A_12TUM_20261112_1_L2A",
+  "S2B_12TVK_20261112_0_L2A",
+  "S2B_12TVL_20261112_0_L2A"
+ ],
+ "mainLakeSqMi": 929,
+ "northSqMi": 359,
+ "southSqMi": 570,
+ "rangeSqMi": [
+  893,
+  1002
+ ],
+ "footprint4200SqMi": 1761,
+ "method": "Sentinel-2 near-infrared band (B08) below 0.09 reflectance, largest connected water body"
+}

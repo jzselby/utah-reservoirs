@@ -32,6 +32,15 @@ Published files: `data/site.json` (what the page loads) and `data/history/{id}.j
 - Without `AIRNOW_API_KEY` the previous air-quality forecast (under 24 hours old) is carried forward.
 - Cities and stations are in `weather_config.json`; tests are in `tests/test_weather.py` (`python -m pytest -q`).
 
+## Great Salt Lake page
+
+`public/great-salt-lake/index.html` is served at `jzselby.com/great-salt-lake/` (and at `greatsaltlake.jzselby.com` if that hostname is added to the Worker). It reads four files in `public/great-salt-lake/data/`:
+
+- `gauges.json`: USGS lake levels and river flows, written by `python lake.py`. `.github/workflows/lake.yml` runs it once a day, started by the Worker's daily cron.
+- `facts.json`: the policy figures, labels and sources. Edited by hand; every number in the lower half of the page comes from here.
+- `lake.jpg` and `satellite.json`: the satellite base map and the open-water estimate, written by `python lake_satellite.py 2026-11-12` (any date with a cloud-free Sentinel-2 pass; needs `pip install rasterio numpy pillow scipy`). Run by hand.
+- `geometry.json`: the 4,200-foot shoreline and river lines from UGRC, written by `python lake_geometry.py`. Run by hand; the shapes do not change.
+
 ## Add a reservoir
 
 Edit `reservoirs.json`, then run `python collect.py --backfill` to pull its history. Commit the changes in `reservoirs.json` and `public/data/`.
