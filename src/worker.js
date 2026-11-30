@@ -8,10 +8,12 @@
 const REPO = "jzselby/utah-reservoirs";
 // Which job each cron line in wrangler.jsonc starts. Times are UTC and ignore daylight saving:
 // the weather edition is prepared at 6:11 p.m. Mountain standard time (7:11 p.m. in summer).
-// The Great Salt Lake gauges are refreshed on the same daily run.
+// The Great Salt Lake gauges are refreshed on the same daily run; its water outline is retraced
+// from satellite imagery on the 1st of February, May, August and November.
 const SCHEDULE = {
   "11 1 * * *": ["weather.yml", "lake.yml"],
   "11 */3 * * *": ["update.yml"],
+  "17 9 1 2,5,8,11 *": ["lake_satellite.yml"],
 };
 
 async function dispatch(workflow, token) {

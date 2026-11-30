@@ -11,9 +11,10 @@
     "run_worker_first": true
   },
   // UTC. Weather edition once a day (6:11 p.m. Mountain standard time); reservoirs every three hours.
+  // Great Salt Lake water outline four times a year (1st of Feb, May, Aug, Nov).
   // Each line must also appear in SCHEDULE in src/worker.js.
   "triggers": {
-    "crons": ["11 1 * * *", "11 */3 * * *"]
+    "crons": ["11 1 * * *", "11 */3 * * *", "17 9 1 2,5,8,11 *"]
   },
   "observability": { "enabled": true },
   // Keep variables set in the Cloudflare dashboard across deploys.
