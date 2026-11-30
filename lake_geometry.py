@@ -46,6 +46,11 @@ for n in names:
     paths = [p for x in f for p in x["geometry"]["paths"]]
     out["rivers"][n] = paths
     print(n, len(paths), sum(len(p) for p in paths), file=sys.stderr)
+# The Weber splits into two forks west of Hooper before reaching Ogden Bay; the major-streams
+# layer stops at the split, so take the forks from the full NHD layer and draw them as the Weber.
+# (Another "South Fork Weber River" exists in the Uintas, hence the longitude test.)
+forks = q("UtahStreamsNHD", "GNIS_Name IN ('North Fork Weber River','South Fork Weber River')", "GNIS_Name", offset=0.002)
+out["rivers"]["Weber River"] += [p for x in forks for p in x["geometry"]["paths"] if max(c[0] for c in p) < -112.1]
 here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "public", "great-salt-lake")
 path = os.path.join(here, "data", "geometry.json")
 json.dump(out, open(path, "w"), separators=(",", ":"))
