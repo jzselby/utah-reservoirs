@@ -330,7 +330,7 @@ const srcLink=s=>s&&/^https:\/\//.test(s.url||"")?` <a href="${esc(s.url)}" targ
 let G,GEO,F,SAT,WAT,sel="south",range="all",showLabels=true,mapMode="dg";
 const getJ=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u+" "+r.status);return r.json()});
 Promise.all([getJ("data/gauges.json"),getJ("data/geometry.json"),getJ("data/facts.json"),getJ("data/satellite.json").catch(()=>null),getJ("data/water.json").catch(()=>null)])
-.then(([g,geo,f,sat,wat])=>{G=g;GEO=geo;F=f;SAT=sat;WAT=wat;prep();renderAll();let t;addEventListener("resize",()=>{clearTimeout(t);t=setTimeout(()=>{drawMap();drawHistory();drawRivers();renderFacts()},150)})})
+.then(([g,geo,f,sat,wat])=>{G=g;GEO=geo;F=f;SAT=sat;WAT=wat;prep();renderAll();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>drawMap());let t;addEventListener("resize",()=>{clearTimeout(t);t=setTimeout(()=>{drawMap();drawHistory();drawRivers();renderFacts()},150)})})
 .catch(e=>{$("#panel").innerHTML='<p>The gauge data did not load ('+esc(e.message)+'). Reload the page to try again.</p>';$("#statusPill span").textContent="Data unavailable"});
 
 /* ---------- derived data ---------- */
@@ -396,12 +396,17 @@ function drawMap(){
     el("image",{href:"data/lake.jpg",x:0,y:0,width:P.W,height:P.H,preserveAspectRatio:"none",opacity:.3,style:"filter:grayscale(1)"},svg);
     el("image",{href:"data/lake.jpg",x:0,y:0,width:P.W,height:P.H,preserveAspectRatio:"none",mask:"url(#lakeMask)"},svg);
   } else {
-    // diagram: lakebed inside the 4,200 ft shoreline, then today's water traced from the satellite pass
+    // diagram: lakebed inside the 4,200 ft shoreline, then today's water traced from the satellite pass.
+    // The satellite image sits faintly underneath for texture.
+    const defs=el("defs",{},svg),mk=el("mask",{id:"footMask",maskUnits:"userSpaceOnUse",x:0,y:0,width:P.W,height:P.H},defs);
+    GEO.shore4200.forEach(r=>el("path",{d:pathOf([r],true),fill:"#fff"},mk));
     el("rect",{x:0,y:0,width:P.W,height:P.H,fill:"var(--g-land)"},svg);
+    el("image",{href:"data/lake.jpg",x:0,y:0,width:P.W,height:P.H,preserveAspectRatio:"none",opacity:.13,style:"filter:grayscale(1)"},svg);
     el("path",{d:pathOf(GEO.shore4200,true),fill:"var(--g-playa)",stroke:"var(--g-playa-line)","stroke-width":.8,"fill-rule":"evenodd"},svg);
-    el("path",{d:pathOf(WAT.other,true),fill:"var(--g-pond)","fill-rule":"evenodd"},svg);
-    el("path",{d:pathOf(WAT.south,true),fill:"var(--g-south)","fill-rule":"evenodd"},svg);
-    el("path",{d:pathOf(WAT.north,true),fill:"var(--g-north)","fill-rule":"evenodd"},svg);
+    el("image",{href:"data/lake.jpg",x:0,y:0,width:P.W,height:P.H,preserveAspectRatio:"none",mask:"url(#footMask)",opacity:.3},svg);
+    el("path",{d:pathOf(WAT.other,true),fill:"var(--g-pond)","fill-rule":"evenodd",opacity:.8},svg);
+    el("path",{d:pathOf(WAT.south,true),fill:"var(--g-south)","fill-rule":"evenodd",opacity:.8},svg);
+    el("path",{d:pathOf(WAT.north,true),fill:"var(--g-north)","fill-rule":"evenodd",opacity:.8},svg);
   }
   const inBox=p=>p.some(q=>q[0]>P.lon0-.05&&q[0]<P.lon1+.05&&q[1]>P.lat1-.05&&q[1]<P.lat0+.05);
   const maxNow=Math.max(...RIV.map(r=>r.d.mean30)),maxWY=Math.max(...RIV.map(r=>r.wy[1]));
@@ -433,12 +438,12 @@ function drawMap(){
       const chip=el("g",{class:"chip-g"},g),t=el("text",{class:"m-label","font-size":fs},chip);
       el("tspan",{},t).textContent=label;
       if(sub){const v=el("tspan",{class:"m-val",dx:fs*.5},t);v.textContent=sub}
-      const tw=t.getComputedTextLength(),pw=tw+fs*1.2,ph=fs*1.75,off=11*Math.min(u,1.5)+3;
+      const tw=t.getBBox().width,pw=tw+fs*1.3,ph=fs*1.75,off=11*Math.min(u,1.5)+3;
       let cx=x+off,cy=y-ph/2;
       if(side==="l")cx=x-off-pw; else if(side==="b"){cx=x-pw/2;cy=y+off} else if(side==="a"){cx=x-pw/2;cy=y-off-ph}
       cx=Math.max(4,Math.min(P.W-pw-4,cx));
       chip.insertBefore(el("rect",{class:"chipbg"+(on?" on":""),x:cx,y:cy,width:pw,height:ph,rx:ph/2}),t);
-      t.setAttribute("x",cx+fs*.6);t.setAttribute("y",cy+ph/2+fs*.35)}
+      t.setAttribute("x",cx+fs*.65);t.setAttribute("y",cy+ph/2+fs*.35)}
     const go=()=>{sel=id;drawMap();renderPanel()};
     g.addEventListener("click",go);g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go()}})};
   const L=G.levels,ev=((F.outflows||{}).evap||{}).short||"";
