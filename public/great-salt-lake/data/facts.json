@@ -51,12 +51,12 @@
     }
   ],
   "notes": {
-    "bear": "The lake's largest source, close to two-thirds of the water the rivers bring.",
-    "weber": "Roughly a sixth of the water the rivers bring. USGS told a state committee in August that 2026 flow was near the all-time low.",
-    "jordan": "Roughly a fifth of the water the rivers bring. Includes the Surplus Canal, which carries most Jordan water to the lake.",
-    "south": "Gilbert Bay. Salinity was about 13% (131 grams per liter) in August 2026; the healthy autumn range is 12% to 16%.",
-    "north": "Gunnison Bay. No major river reaches it, it is roughly 27% salt, and microbes tint it red.",
-    "breach": "A 1959 railroad causeway splits the lake. A rock berm in its 180-foot breach is raised or lowered to manage salt. It was lowered to about 4,183 feet in July 2026.",
+    "bear": "The largest source: close to two-thirds of river inflow.",
+    "weber": "About a sixth of river inflow. Near its all-time low in 2026, per USGS.",
+    "jordan": "About a fifth of river inflow. Includes the Surplus Canal.",
+    "south": "Gilbert Bay. About 13% salt in August 2026; healthy is 12% to 16%.",
+    "north": "Gunnison Bay. About 27% salt; microbes tint it red.",
+    "breach": "A 1959 railroad causeway splits the lake. A berm in its breach is raised or lowered to manage salt.",
     "farmington": "Mostly Jordan River water already counted upstream.",
     "goggin": "Surplus Canal water on its last miles to the lake, already counted upstream."
   },
@@ -74,8 +74,7 @@
         }
       ],
       "body": [
-        "Water evaporates and the minerals stay, which is why the lake is salty.",
-        "The water budget chart below uses a longer-term average of 3.22 million acre-feet, from a different source."
+        "Water leaves; the salt stays."
       ]
     },
     "minerals": {
@@ -91,7 +90,7 @@
         }
       ],
       "body": [
-        "Brine is pumped from the lake into ponds to harvest salt, potash and magnesium, and the water evaporates there. Diversions stop when the lake is below 4,190 feet. The state counts this among human water uses."
+        "Brine is pumped into ponds to harvest salt, potash and magnesium. Diversions stop below 4,190 feet."
       ]
     }
   },
@@ -126,7 +125,7 @@
         "af": 3217000
       }
     ],
-    "note": "Long-term averages from one source, which does not state the period; Weber includes Davis County streams. Other sections use more recent figures: rivers delivered 1.67 million acre-feet a year from 2000 to 2025, and evaporation averaged 2.73 million from 1989 to 2024.",
+    "note": "Long-term averages; period not stated. Recent figures are lower: rivers 1.67M (2000–2025), evaporation 2.73M (1989–2024).",
     "source": {
       "label": "Utah State University fact sheet",
       "url": "https://hydrology.usu.edu/dtarb/GSLFactSheet.pdf"
@@ -161,7 +160,7 @@
       "label": "Reached the lake by river, 2000 to 2025 average",
       "af": 1665000
     },
-    "note": "Water consumed and not returned, 2020 to 2024 average. Mineral extraction draws from the lake itself; the rest is used before the water arrives.",
+    "note": "Water consumed and not returned, 2020–2024 average. Mineral extraction draws from the lake itself.",
     "source": {
       "label": "Strike Team, January 2026",
       "url": "https://d36oiwf74r1rap.cloudfront.net/wp-content/uploads/2026/03/GSL-Summary-Mar2026.pdf"
@@ -171,7 +170,7 @@
     "eyebrow": "The gap",
     "title": "The lake needs about 800,000 more acre-feet every year",
     "target": 800000,
-    "targetLabel": "Needed each year to average 4,198 ft in the long run",
+    "targetLabel": "Needed each year",
     "delivered": [
       {
         "year": 2021,
@@ -195,7 +194,7 @@
       }
     ],
     "deliveredLabel": "Water dedicated and delivered to the lake",
-    "note": "Need: Strike Team modeling of 1,000 30-year simulations; it assumes all conserved water reaches the lake. Delivered: the state Division of Water Rights' accounting; 2025 is preliminary.",
+    "note": "Need: Strike Team modeling. Delivered: state accounting; 2025 is preliminary.",
     "source": {
       "label": "Strike Team, January 2026",
       "url": "https://d36oiwf74r1rap.cloudfront.net/wp-content/uploads/2026/03/GSL-Summary-Mar2026.pdf"
@@ -285,7 +284,7 @@
         }
       }
     ],
-    "note": "Acre-feet a year. Estimates overlap and cannot simply be added. Cloud seeding is also funded, but its effect on river flow is not established."
+    "note": "Acre-feet a year. Estimates overlap and can't be added."
   },
   "timeline": {
     "eyebrow": "Response so far",
@@ -330,7 +329,7 @@
       {
         "value": "800+",
         "unit": "sq mi",
-        "label": "of lakebed exposed as of 2023, a source of dust that can carry arsenic"
+        "label": "of exposed lakebed (2023); its dust can carry arsenic"
       },
       {
         "value": "2.66M",

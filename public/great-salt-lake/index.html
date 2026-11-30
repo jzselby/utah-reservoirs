@@ -53,7 +53,7 @@ a{color:var(--accent)}
 section{padding-block:34px;border-top:1px solid var(--rule)}
 .sec-head{display:flex;flex-direction:column;gap:6px;margin-bottom:20px}
 
-header.top{padding-block:30px 24px}
+header.top{padding-block:34px 24px}
 .top .row{display:flex;flex-direction:column;gap:12px}
 .asof{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:.84rem;color:var(--ink3)}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:.78rem;font-weight:600;border:1px solid var(--rule);color:var(--ink);background:var(--surface)}
@@ -244,14 +244,13 @@ footer{padding-block:22px 46px;border-top:1px solid var(--rule);font-size:.8rem;
 <main class="wrap">
 <header class="top">
   <div class="row">
-    <div class="asof"><span class="pill" id="statusPill"><i></i><span>Loading gauges</span></span><span id="asof"></span></div>
     <h1>State of the Great Salt Lake</h1>
   </div>
   <div class="stats" id="stats" aria-live="polite"></div>
 </header>
 
 <section id="map-sec">
-  <div class="sec-head"><h2 class="vh">Map of the lake today</h2><span class="eyebrow">The lake today · select a marker</span></div>
+  <div class="sec-head"><h2 class="vh">Map of the lake today</h2><span class="eyebrow">Select a marker</span></div>
   <div class="mapgrid">
     <div>
       <div class="mapbox" id="mapbox">
@@ -260,10 +259,10 @@ footer{padding-block:22px 46px;border-top:1px solid var(--rule);font-size:.8rem;
       </div>
       <div class="legend" id="legDg">
         <span><i class="sw" style="background:var(--g-south)"></i>South arm</span>
-        <span><i class="sw" style="background:var(--g-north)"></i>North arm, saltier</span>
-        <span><i class="sw" style="background:var(--g-pond)"></i>Shallow bays and ponds</span>
-        <span><i class="sw" style="background:var(--g-playa);outline:1px solid var(--g-playa-line)"></i>Lakebed inside the 4,200-ft shoreline, the lake's long-term average level</span>
-        <span><i class="lg c" style="background:var(--g-river)"></i>River: width shows this water year's volume, label its share of a median year</span>
+        <span><i class="sw" style="background:var(--g-north)"></i>North arm</span>
+        <span><i class="sw" style="background:var(--g-pond)"></i>Bays and ponds</span>
+        <span><i class="sw" style="background:var(--g-playa);outline:1px solid var(--g-playa-line)"></i>Lakebed below 4,200 ft</span>
+        <span><i class="lg c" style="background:var(--g-river)"></i>River, sized by this year's volume</span>
         <span><i class="lg c" style="background:var(--ink3)"></i>Causeway breach</span>
         <span><i class="lg" style="background:var(--ink)"></i>Lake gauge</span>
         <span><i class="lg t" style="border-bottom-color:var(--g-out)"></i>Outflow</span>
@@ -272,7 +271,7 @@ footer{padding-block:22px 46px;border-top:1px solid var(--rule);font-size:.8rem;
         <span><i class="lg c" style="background:var(--map-in)"></i>River inflow</span>
         <span><i class="lg" style="background:var(--surface)"></i>Lake level gauge</span>
         <span><i class="lg t"></i>Outflow</span>
-        <span><i class="sw" style="background:var(--playa);outline:1px solid var(--ink3)"></i>In colour: the area inside the 4,200-ft shoreline, the lake's long-term average level</span>
+        <span><i class="sw" style="background:var(--playa);outline:1px solid var(--ink3)"></i>In colour: the lake at 4,200 ft</span>
       </div>
     </div>
     <div class="side">
@@ -296,7 +295,7 @@ footer{padding-block:22px 46px;border-top:1px solid var(--rule);font-size:.8rem;
         </div>
       </div>
       <div class="chart" id="history"></div>
-      <p class="note" style="margin-top:8px">Feet above sea level, south arm unless marked. Levels before 1875 are estimates. The north arm has its own gauge from 1966.</p>
+      <p class="note" style="margin-top:8px">Feet above sea level. Pre-1875 levels are estimates.</p>
       <details class="more"><summary>Lake level as a table</summary><div class="tbl" id="levelTable"></div></details>
     </div>
   </div>
@@ -346,7 +345,7 @@ let FACTS_OK=true,G,GEO,F,SAT,WAT,sel="south",range="all",showLabels=true,mapMod
 const getJ=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u+" "+r.status);return r.json()});
 Promise.all([getJ("data/gauges.json"),getJ("data/geometry.json"),getJ("data/facts.json").catch(()=>null),getJ("data/satellite.json").catch(()=>null),getJ("data/water.json").catch(()=>null)])
 .then(([g,geo,f,sat,wat])=>{G=g;GEO=geo;FACTS_OK=!!f;F=f||{benchmarks:{healthyLow:4198,healthyHigh:4205},zones:[],notes:{},outflows:{}};SAT=sat;WAT=wat;prep();renderAll();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>drawMap());let t;addEventListener("resize",()=>{clearTimeout(t);t=setTimeout(()=>{drawMap();drawHistory();drawRivers();renderFacts()},150)})})
-.catch(e=>{$("#panel").innerHTML='<p>The lake data did not load. Reload the page to try again.</p>';$("#statusPill span").textContent="Data unavailable"});
+.catch(e=>{$("#panel").innerHTML='<p>The lake data did not load. Reload the page to try again.</p>'});
 
 /* ---------- derived data ---------- */
 let RIV;
@@ -376,16 +375,14 @@ function zoneFor(ft){return (F.zones||[]).find(z=>ft>=z.from&&ft<z.to)}
 /* ---------- header ---------- */
 function renderHeader(){
   const s=G.levels.south,ft=s.latest.ft,b=F.benchmarks,z=zoneFor(ft);
-  const pill=$("#statusPill");pill.className="pill "+(z?z.status:"");pill.querySelector("span").textContent=z?z.label:"Below healthy range";
-  $("#asof").textContent="South arm, "+dfmt(s.latest.date)+" · provisional USGS data";
   const below=b.healthyLow-ft,above=ft-s.recordLow.ft,yr=ft-s.yearAgo;
   $("#stats").innerHTML=
-   `<div class="stat"><b>${n1(ft)}<small>ft</small></b><span>lake elevation</span></div>
-    <div class="stat"><b>${n1(below)}<small>ft</small></b><span>below the healthy floor of ${n0(b.healthyLow)}</span></div>
-    <div class="stat"><b>${n1(above)}<small>ft</small></b><span>above the record low, ${mfmt(s.recordLow.date)}</span></div>
-    <div class="stat"><b>${signed(yr)}<small>ft</small></b><span>from a year ago</span></div>`;
+   `<div class="stat"><b>${n1(ft)}<small>ft</small></b><span>south arm, ${sdate(s.latest.date)}</span></div>
+    <div class="stat"><b>${n1(below)}<small>ft</small></b><span>below healthy (${n0(b.healthyLow)})</span></div>
+    <div class="stat"><b>${n1(above)}<small>ft</small></b><span>above the ${s.recordLow.date.slice(0,4)} record low</span></div>
+    <div class="stat"><b>${signed(yr)}<small>ft</small></b><span>in a year</span></div>`;
   $("#levelHead").textContent=`${n1(below)} feet short of healthy`;
-  $("#foot").textContent="Gauge snapshot "+G.generated.replace("T"," ").replace("Z"," UTC")+". Recent USGS values are provisional.";
+  $("#foot").textContent="USGS gauges through "+dfmt(G.levels.south.latest.date)+"; recent values are provisional.";
 }
 
 /* ---------- map ---------- */
@@ -433,7 +430,7 @@ function drawMap(){
   [[-112.5,41.02],[-112.3,40.8],[-112.76,41.36]].forEach((q,i)=>{const [x,y]=px(q[0],q[1]);const g=el("g",{transform:`translate(${x},${y}) scale(${sat?u:u*1.5})`},svg);el("path",{d:"M0 8V-6M-4.5 -1.5L0 -6L4.5 -1.5",fill:"none",stroke:C.evap,"stroke-width":sat?1.6:2.1,"stroke-linecap":"round","stroke-linejoin":"round",class:"evap",style:`animation-delay:${i*.9}s`},g)});
   if(showLabels){
     txt("m-water",-112.75,41.46,"NORTH ARM",fs*1.05);txt("m-water",-112.47,41.1,"SOUTH ARM",fs*1.05);
-    if(!sat&&!compact){txt("m-label",-113.11,41.7,"Exposed lakebed",fs*.95,"start");txt("m-place",-113.11,41.7,"inside the 4,200-ft shoreline",fs*.88,"start",0,fs*1.25)}
+    if(!sat&&!compact){txt("m-label",-113.11,41.7,"Exposed lakebed",fs*.95,"start");txt("m-place",-113.11,41.7,"below 4,200 ft",fs*.88,"start",0,fs*1.25)}
     if(!compact)[["Salt Lake City",-111.891,40.761,1],["Ogden",-111.973,41.223],["Brigham City",-112.016,41.51]].forEach(c=>{const [x,y]=px(c[1],c[2]);el("circle",{cx:x,cy:y,r:2.2,fill:sat?"var(--map-ink)":"var(--ink2)",opacity:.75},svg);txt("m-place",c[1],c[2],c[0],fs*.9,c[3]?"end":"start",c[3]?-7:7,c[3]?-6:4)});
   }
   const kmPerPx=(P.lon1-P.lon0)*111.32*Math.cos((P.lat0+P.lat1)/2*Math.PI/180)/P.W,ten=16.0934/kmPerPx;
@@ -474,11 +471,11 @@ function drawMap(){
 function drawArea(){
   const box=$("#areabar");if(!SAT){box.hidden=true;return}box.hidden=false;
   const w=SAT.mainLakeSqMi,t=SAT.footprint4200SqMi,lv=(G.levels.south.daily.find(r=>r[0]===SAT.date)||[])[1];
-  box.innerHTML=`<div class="kind"><span class="tag">From the satellite image</span></div><h3>Open water covers ${w/t<.56&&w/t>.44?"about half":n0(w/t*100)+"% of"} the lake's footprint</h3>
-  <div class="kv"><div><b>${n0(Math.round(w/10)*10)} sq mi</b><span>connected open water, ${dfmt(SAT.date)}${lv?" ("+n1(lv)+" ft)":""}</span></div><div><b>${n0(Math.round(t/10)*10)} sq mi</b><span>inside the 4,200-ft shoreline</span></div></div>
+  box.innerHTML=`<div class="kind"><span class="tag">Satellite estimate</span></div><h3>Open water covers ${w/t<.56&&w/t>.44?"about half":n0(w/t*100)+"% of"} the lake's footprint</h3>
+  <div class="kv"><div><b>${n0(Math.round(w/10)*10)} sq mi</b><span>open water, ${sdate(SAT.date)}</span></div><div><b>${n0(Math.round(t/10)*10)} sq mi</b><span>lake at 4,200 ft</span></div></div>
   <div class="bar" role="img" aria-label="Open water covers ${n0(w/t*100)}% of the lake's 4,200-foot footprint"><i style="flex:${w} 0 0;background:var(--water)"></i><i style="flex:${t-w} 0 0;background:var(--playa)"></i></div>
-  <div class="lab"><span>Open water: ${n0(w/t*100)}%</span><span>Lakebed, cut-off bays, ponds and wetlands: ${n0((1-w/t)*100)}%</span></div>
-  <p class="note">Estimated from the image${SAT.rangeSqMi?"; plausible range "+n0(Math.round(SAT.rangeSqMi[0]/10)*10)+" to "+n0(Math.round(SAT.rangeSqMi[1]/10)*10)+" sq mi":""}.</p>`;
+  <div class="lab"><span>Open water: ${n0(w/t*100)}%</span><span>Lakebed, bays and ponds: ${n0((1-w/t)*100)}%</span></div>
+  <p class="note">Estimate${SAT.rangeSqMi?"; range "+n0(Math.round(SAT.rangeSqMi[0]/10)*10)+" to "+n0(Math.round(SAT.rangeSqMi[1]/10)*10):""}.</p>`;
 }
 
 /* ---------- side panel ---------- */
@@ -499,7 +496,7 @@ function bindSpark(root,d){
       const X=38+i/(rows.length-1)*(vbw-46);xh.setAttribute("x1",X);xh.setAttribute("x2",X);xh.setAttribute("visibility","visible");
       showTip(ev,`<b>${dfmt(r[0])}</b><br>${n0(r[1])} cfs<br>Typical: ${n0(r[2])} cfs`)},()=>xh.setAttribute("visibility","hidden"))});
 }
-const sparkKey=`<div class="key"><span><i class="sw line" style="background:var(--flow)"></i>Past 12 months, cubic feet per second (cfs)</span><span><i class="sw" style="background:var(--norm)"></i>Typical</span></div>`;
+const sparkKey=`<div class="key"><span><i class="sw line" style="background:var(--flow)"></i>Past 12 months, cfs</span><span><i class="sw" style="background:var(--norm)"></i>Typical</span></div>`;
 const chipRow=()=>`<div class="chips" role="group" aria-label="Map points">`+[["south","South arm"],["north","North arm"],["bear","Bear"],["weber","Weber"],["jordan","Jordan"],["evap","Evaporation"],["minerals","Mineral ponds"],["breach","Causeway"]].map(c=>`<button type="button" class="chip" id="chip-${c[0]}" data-id="${c[0]}" aria-pressed="${sel===c[0]}">${c[1]}</button>`).join("")+`</div>`;
 
 function renderPanel(){
@@ -507,7 +504,7 @@ function renderPanel(){
   const riv=RIV.find(r=>r.id===sel);
   if(riv){const d=riv.d;spark=d;
     h=`<div class="kind"><span class="tag">Inflow</span><span class="note">USGS ${esc(d.site)}</span></div><h3>${esc(riv.short)} ${esc(riv.gauge)}</h3>
-    <div class="kv"><div><b>${n0(d.latest.cfs)} cfs</b><span>${dfmt(d.latest.date)}; typical ${n0(d.normalToday)}</span></div>
+    <div class="kv"><div><b>${n0(d.latest.cfs)} cfs</b><span>${sdate(d.latest.date)}; typical ${n0(d.normalToday)}</span></div>
     <div><b>${n0(riv.pctNow*100)}%</b><span>of typical, past 30 days</span></div>
     <div><b>${kaf(riv.wy[1])}</b><span>acre-feet, water year ${riv.wy[0]}</span></div>
     <div><b>${n0(riv.pctWY*100)}%</b><span>of the median year (${kaf(d.annualMedian)})</span></div></div>
@@ -527,7 +524,7 @@ function renderPanel(){
     <div><b>${n1(Math.abs(diff))} ft</b><span>${diff>=0?"south arm higher":"north arm higher"}</span></div></div><p>${esc(N.breach||"")}</p>`;
   } else if(sel==="farmington"||sel==="goggin"){const d=G.flows[sel];spark=d;const a=d.annual[d.annual.length-1];
     h=`<div class="kind"><span class="tag">${sel==="goggin"?"Inflow":"Inside the lake"}</span><span class="note">USGS ${esc(d.site)}</span></div><h3>${esc(d.name)}</h3>
-    <div class="kv"><div><b>${n0(d.latest.cfs)} cfs</b><span>${dfmt(d.latest.date)}; typical ${n0(d.normalToday)}</span></div>
+    <div class="kv"><div><b>${n0(d.latest.cfs)} cfs</b><span>${sdate(d.latest.date)}; typical ${n0(d.normalToday)}</span></div>
     <div><b>${kaf(a[1])}</b><span>acre-feet, water year ${a[0]}</span></div></div>
     <div class="chart">${sparkFlow(d)}</div>${sparkKey}<p>${esc(N[sel]||"")}</p>`;
   } else { const o=(F.outflows||{})[sel]||{};
@@ -555,7 +552,7 @@ function drawLadder(){
   s+=thin(L.south.recordLow.ft,"Record low "+n1(L.south.recordLow.ft)+" ("+L.south.recordLow.date.slice(0,4)+")");
   const y=Y(L.south.latest.ft);
   s+=`<line x1="${x0-6}" x2="${x0+bw+6}" y1="${y}" y2="${y}" stroke="var(--ink)" stroke-width="2.5"/><circle cx="${x0+bw/2}" cy="${y}" r="5" fill="var(--ink)" stroke="var(--surface)" stroke-width="2"/><text class="dl" x="${W}" y="${y+4}" text-anchor="end">Today ${n1(L.south.latest.ft)}</text></svg>`;
-  $("#ladder").innerHTML=s+`<p class="note" style="margin-top:6px">South arm. Bands are the state's management ranges.</p>`;
+  $("#ladder").innerHTML=s+`<p class="note" style="margin-top:6px">State management ranges.</p>`;
 }
 
 function drawLevelTable(){
@@ -610,11 +607,11 @@ function drawRivers(){
   const box=$("#rivers");
   box.innerHTML=RIV.map(r=>{const d=r.d,pct=r.pctWY,scale=Math.max(1.5,pct*1.1);
     return `<div class="river" data-id="${r.id}"><h3>${esc(r.card||r.short)}</h3>
-    <div class="big"><b>${n0(d.latest.cfs)}</b><span>cubic feet per second on ${sdate(d.latest.date)} · ${n0(d.latest.cfs/d.normalToday*100)}% of typical for the date</span></div>
+    <div class="big"><b>${n0(d.latest.cfs)}</b><span>cfs, ${sdate(d.latest.date)} · ${n0(d.latest.cfs/d.normalToday*100)}% of typical</span></div>
     <div class="meter"><div class="lab"><span>Water year ${r.wy[0]}: <b style="color:var(--ink)">${maf(r.wy[1])} acre-feet</b></span><span>${n0(pct*100)}% of median</span></div>
     <div class="track"><div class="fill" style="width:${Math.min(100,pct/scale*100).toFixed(1)}%"></div><div class="mark" style="left:${(1/scale*100).toFixed(1)}%" title="Median year"></div></div></div>
-    <span class="cap">Past 12 months vs. typical, cubic feet per second</span><div class="chart s">${sparkFlow(d,360,120)}</div>
-    <span class="cap">Acre-feet by water year since ${d.firstYear}</span><div class="chart a">${annualBars(r,360)}</div></div>`}).join("");
+    <span class="cap">Past 12 months vs. typical</span><div class="chart s">${sparkFlow(d,360,120)}</div>
+    <span class="cap">Acre-feet by water year</span><div class="chart a">${annualBars(r,360)}</div></div>`}).join("");
   box.querySelectorAll(".river").forEach(node=>{const r=RIV.find(x=>x.id===node.dataset.id);bindSpark(node.querySelector(".s"),r.d);
     node.querySelectorAll(".a rect").forEach(b=>bindTip(b,ev=>showTip(ev,`<b>Water year ${b.dataset.y}</b><br>${n0(+b.dataset.v)} acre-feet<br>${n0(b.dataset.v/r.d.annualMedian*100)}% of median`)))});
   const t=G.total[G.total.length-1],pct=t[1]/G.totalMedian,rank=G.total.map(x=>x[1]).sort((a,b)=>a-b).indexOf(t[1])+1;
@@ -622,8 +619,8 @@ function drawRivers(){
   $("#riverHead").textContent=Math.abs(pct-1)>.1?`The rivers delivered ${n0(pct*100)}% of a typical year`:"River flow was close to a typical year";
   const scale=Math.max(1.5,pct*1.1);
   $("#riverTotal").innerHTML=`<div><span class="eyebrow">All three, water year ${t[0]}</span><b class="n">${af(t[1])}</b></div>
-   <div class="meter"><div class="lab"><span>${ord(rank)} of ${G.total.length} years at these gauges</span><span>Median since ${G.total[0][0]}: ${af(G.totalMedian)}</span></div><div class="track" style="height:16px;border-radius:8px"><div class="fill" style="width:${Math.min(100,pct/scale*100).toFixed(1)}%;border-radius:8px"></div><div class="mark" style="left:${(1/scale*100).toFixed(1)}%"></div></div><p class="note">Measured upstream of the bays and wetlands, so the lake receives somewhat less.</p></div>`;
-  $("#terms").textContent=`An acre-foot is about 326,000 gallons, roughly a football field covered a foot deep. Water year ${t[0]} ran Oct. 1, ${t[0]-1}, to Sept. 30, ${t[0]}. "Typical" is the median for that date since 1949.`;
+   <div class="meter"><div class="lab"><span>${ord(rank)} of ${G.total.length} years</span><span>Median since ${G.total[0][0]}: ${af(G.totalMedian)}</span></div><div class="track" style="height:16px;border-radius:8px"><div class="fill" style="width:${Math.min(100,pct/scale*100).toFixed(1)}%;border-radius:8px"></div><div class="mark" style="left:${(1/scale*100).toFixed(1)}%"></div></div><p class="note">Measured upstream; the lake receives somewhat less.</p></div>`;
+  $("#terms").textContent=`Acre-foot: about 326,000 gallons. cfs: cubic feet per second. Water year ${t[0]}: Oct. 1, ${t[0]-1}, to Sept. 30, ${t[0]}. Typical: the median for the date since 1949.`;
   const years=G.total.slice(-15).reverse(),maps=RIV.map(r=>new Map(r.d.annual));
   $("#riverTable").innerHTML=`<table><thead><tr><th>Water year</th>${RIV.map(r=>`<th>${esc(r.short)}</th>`).join("")}<th>Total</th><th>% of median</th></tr></thead><tbody>`+years.map(y=>`<tr><td>${y[0]}</td>${maps.map(m=>`<td>${n0(m.get(y[0]))}</td>`).join("")}<td>${n0(y[1])}</td><td>${n0(y[1]/G.totalMedian*100)}%</td></tr>`).join("")+`<tr><td>Median</td>${RIV.map(r=>`<td>${n0(r.d.annualMedian)}</td>`).join("")}<td>${n0(G.totalMedian)}</td><td>100%</td></tr></tbody></table>`;
 }
