@@ -94,43 +94,6 @@
       ]
     }
   },
-  "budget": {
-    "eyebrow": "Water budget",
-    "title": "Two-thirds river, one-third sky, all of it evaporates",
-    "in": [
-      {
-        "label": "Bear River",
-        "af": 1283000
-      },
-      {
-        "label": "Weber River",
-        "af": 373000
-      },
-      {
-        "label": "Jordan River",
-        "af": 462000
-      },
-      {
-        "label": "Rain and snow on the lake",
-        "af": 1077000
-      },
-      {
-        "label": "Groundwater",
-        "af": 75000
-      }
-    ],
-    "out": [
-      {
-        "label": "Evaporation",
-        "af": 3217000
-      }
-    ],
-    "note": "Long-term averages; period not stated. Recent figures are lower: rivers 1.67M (2000–2025), evaporation 2.73M (1989–2024).",
-    "source": {
-      "label": "Utah State University fact sheet",
-      "url": "https://hydrology.usu.edu/dtarb/GSLFactSheet.pdf"
-    }
-  },
   "use": {
     "eyebrow": "Upstream",
     "title": "People use 2.4 million acre-feet a year, more than the rivers deliver",
@@ -381,7 +344,7 @@
     {
       "label": "Utah State University fact sheet",
       "url": "https://hydrology.usu.edu/dtarb/GSLFactSheet.pdf",
-      "note": "long-term water budget"
+      "note": "each river's share of inflow"
     },
     {
       "label": "Utah Geospatial Resource Center",
