@@ -1,9 +1,10 @@
-// Starts the GitHub Actions update jobs on a timer.
+// Starts the GitHub Actions jobs on a timer, for this repository and for the other
+// sites on jzselby.com.
 //
-// GitHub's own scheduler never fired for this repository, so Cloudflare's cron
-// (see "triggers" in wrangler.jsonc) asks GitHub to run the workflows instead.
-// Needs a secret named GITHUB_TOKEN: a fine-grained token for this repository
-// only, with "Actions: read and write".
+// GitHub's own scheduler starts runs hours late for this account, or not at all, so
+// Cloudflare's cron (see "triggers" in wrangler.jsonc) asks GitHub to run the workflows
+// instead. Needs a secret named GITHUB_TOKEN: a fine-grained token with "Actions: read
+// and write" on every repository named below.
 
 const REPO = "jzselby/utah-reservoirs";
 // Which job each cron line in wrangler.jsonc starts. Times are UTC and ignore daylight saving:
@@ -16,8 +17,37 @@ const SCHEDULE = {
   "17 9 1 2,5,8,11 *": ["lake_satellite.yml"],
 };
 
-async function dispatch(workflow, token) {
-  const res = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${workflow}/dispatches`, {
+// Jobs in the other repositories go by Utah's clock, so daylight saving does not move
+// them: this cron line ticks every hour, and each job names the Utah hours it runs in.
+// Both workflows take `scheduled`, which makes a start that turns out to be unneeded
+// harmless: the briefing skips itself once the day's report exists, so 8:21 and 9:21
+// are second and third tries, not second and third briefings.
+const HOURLY = "21 * * * *";
+const BY_UTAH_HOUR = [
+  // The Legislature tracker: every hour from 6:21 a.m. to 11:21 p.m.
+  { repo: "jzselby/utah-leg", workflow: "sync.yml", from: 6, to: 23 },
+  // Civic Scout's morning briefing: 7:21 a.m., after slcbuilding's update at about 7.
+  { repo: "jzselby/civic-scout", workflow: "daily.yml", from: 7, to: 9 },
+];
+
+export function utahHour(time) {
+  return Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", hour: "numeric", hourCycle: "h23" })
+    .format(new Date(time)));
+}
+
+// The jobs one cron tick starts: [{ repo, workflow, inputs }].
+export function jobsFor(cron, time) {
+  if (cron === HOURLY) {
+    const hour = utahHour(time);
+    return BY_UTAH_HOUR.filter((job) => job.from <= hour && hour <= job.to)
+      .map(({ repo, workflow }) => ({ repo, workflow, inputs: { scheduled: "true" } }));
+  }
+  return (SCHEDULE[cron] || []).map((workflow) => ({ repo: REPO, workflow }));
+}
+
+async function dispatch({ repo, workflow, inputs }, token) {
+  const name = `${repo} ${workflow}`;
+  const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${workflow}/dispatches`, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -26,26 +56,27 @@ async function dispatch(workflow, token) {
       "User-Agent": "utah-reservoirs-scheduler",
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ ref: "main" }),
+    body: JSON.stringify(inputs ? { ref: "main", inputs } : { ref: "main" }),
   });
-  if (!res.ok) throw new Error(`${workflow}: GitHub answered ${res.status} ${(await res.text()).slice(0, 200)}`);
-  return workflow;
+  if (!res.ok) throw new Error(`${name}: GitHub answered ${res.status} ${(await res.text()).slice(0, 200)}`);
+  return name;
 }
 
 export default {
   async scheduled(event, env, ctx) {
     if (!env.GITHUB_TOKEN) {
-      console.error("GITHUB_TOKEN secret is not set; no update jobs were started");
+      console.error("GITHUB_TOKEN secret is not set; no jobs were started");
       return;
     }
-    const workflows = SCHEDULE[event.cron] || [];
-    if (!workflows.length) console.error(`no job is mapped to cron "${event.cron}"`);
-    const results = await Promise.allSettled(workflows.map((w) => dispatch(w, env.GITHUB_TOKEN)));
+    const jobs = jobsFor(event.cron, event.scheduledTime);
+    // The hourly line has nothing to start overnight; any other line always has a job.
+    if (!jobs.length && event.cron !== HOURLY) console.error(`no job is mapped to cron "${event.cron}"`);
+    const results = await Promise.allSettled(jobs.map((job) => dispatch(job, env.GITHUB_TOKEN)));
     for (const r of results) {
       if (r.status === "fulfilled") console.log(`started ${r.value}`);
       else console.error(String(r.reason));
     }
-    if (results.some((r) => r.status === "rejected")) throw new Error("one or more update jobs failed to start");
+    if (results.some((r) => r.status === "rejected")) throw new Error("one or more jobs failed to start");
   },
 
   // Every request comes here first (run_worker_first in wrangler.jsonc) so that each
