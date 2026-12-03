@@ -48,3 +48,21 @@ Edit `reservoirs.json`, then run `python collect.py --backfill` to pull its hist
 ## Deploy
 
 `wrangler.jsonc` configures a static-assets-only Worker. Its `name` must match the Worker's name in the Cloudflare dashboard.
+
+## The scheduler
+
+GitHub's own scheduler starts runs hours late for this account, or not at all, so every timed job is started by this Worker's Cloudflare cron instead (`src/worker.js`, `triggers` in `wrangler.jsonc`). That covers this repository's jobs and the other sites':
+
+| Job | Repository | When (Utah time) |
+| --- | --- | --- |
+| Reservoirs | here, `update.yml` | every three hours at 11 past |
+| Weather edition, lake gauges | here, `weather.yml`, `lake.yml` | once a day, 6:11 p.m. standard time (7:11 p.m. in summer) |
+| Lake outline from satellite | here, `lake_satellite.yml` | the 1st of February, May, August and November |
+| Legislature tracker | `jzselby/utah-leg`, `sync.yml` | every hour at 21 past, 6 a.m. to 11 p.m. |
+| Civic Scout briefing | `jzselby/civic-scout`, `daily.yml` | 7:21 a.m.; tried again at 8:21 and 9:21, which do nothing once the day's briefing exists |
+
+To add a job in another repository, add a line to `BY_UTAH_HOUR` in `src/worker.js`; its workflow needs `workflow_dispatch` with a boolean input named `scheduled`.
+
+The Worker needs a secret named `GITHUB_TOKEN` (Cloudflare dashboard → the Worker → Settings → Variables and Secrets): a GitHub fine-grained token with **Actions: read and write** on each repository in the table. If that token expires or loses a repository, the jobs stop without any error on GitHub; the failed starts show in the Worker's logs (Cloudflare dashboard → the Worker → Logs), and each start that works is logged as `started <repository> <workflow>`.
+
+    node --test tests/test_worker.mjs     # which jobs each cron line starts, in winter and summer
