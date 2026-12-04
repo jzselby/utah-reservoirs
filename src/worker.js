@@ -28,6 +28,8 @@ const BY_UTAH_HOUR = [
   { repo: "jzselby/utah-leg", workflow: "sync.yml", from: 6, to: 23 },
   // Civic Scout's morning briefing: 7:21 a.m., after slcbuilding's update at about 7.
   { repo: "jzselby/civic-scout", workflow: "daily.yml", from: 7, to: 9 },
+  // The ski conditions site: every hour from 5:21 a.m. (resort reports post from about 5) to 9:21 p.m.
+  { repo: "jzselby/utahski", workflow: "refresh-data.yml", from: 5, to: 21 },
 ];
 
 export function utahHour(time) {

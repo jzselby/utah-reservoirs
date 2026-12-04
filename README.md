@@ -60,6 +60,7 @@ GitHub's own scheduler starts runs hours late for this account, or not at all, s
 | Lake outline from satellite | here, `lake_satellite.yml` | the 1st of February, May, August and November |
 | Legislature tracker | `jzselby/utah-leg`, `sync.yml` | every hour at 21 past, 6 a.m. to 11 p.m. |
 | Civic Scout briefing | `jzselby/civic-scout`, `daily.yml` | 7:21 a.m.; tried again at 8:21 and 9:21, which do nothing once the day's briefing exists |
+| Ski conditions | `jzselby/utahski`, `refresh-data.yml` | every hour at 21 past, 5 a.m. to 9 p.m. |
 
 To add a job in another repository, add a line to `BY_UTAH_HOUR` in `src/worker.js`; its workflow needs `workflow_dispatch` with a boolean input named `scheduled`.
 

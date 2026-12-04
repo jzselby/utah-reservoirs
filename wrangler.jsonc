@@ -13,7 +13,7 @@
   },
   // UTC. Weather edition once a day (6:11 p.m. Mountain standard time); reservoirs every three hours.
   // Great Salt Lake water outline four times a year (1st of Feb, May, Aug, Nov).
-  // The hourly line starts the jobs of the other sites (the Legislature tracker, Civic Scout),
+  // The hourly line starts the jobs of the other sites (the Legislature tracker, Civic Scout, the ski site),
   // which go by Utah's clock. Each line must also appear in src/worker.js (SCHEDULE or HOURLY).
   "triggers": {
     "crons": ["11 1 * * *", "11 */3 * * *", "17 9 1 2,5,8,11 *", "21 * * * *"]
