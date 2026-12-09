@@ -34,12 +34,7 @@ Published files: `data/site.json` (what the page loads) and `data/history/{id}.j
 
 ## Great Salt Lake page
 
-`public/great-salt-lake/index.html` is served at `jzselby.com/great-salt-lake/` (and at `greatsaltlake.jzselby.com` if that hostname is added to the Worker). It reads four files in `public/great-salt-lake/data/`:
-
-- `gauges.json`: USGS lake levels and river flows, written by `python lake.py`. `.github/workflows/lake.yml` runs it once a day, started by the Worker's daily cron.
-- `facts.json`: the policy figures, labels and sources. Edited by hand; every number in the lower half of the page comes from here.
-- `lake.jpg`, `water.json` and `satellite.json`: the satellite image, the traced water outline the map draws, and the open-water estimate. Written by `python lake_satellite.py latest`, which picks the newest pass with every tile nearly cloud-free (needs `pip install rasterio numpy pillow scipy shapely`). `.github/workflows/lake_satellite.yml` runs it on the 1st of February, May, August and November, started by the Worker's cron. It writes nothing, and the job fails, if the lake is partly missing from the image or the water area moves more than 20% from the last run; check the image and rerun with a date and `--force` if the change is real.
-- `geometry.json`: the 4,200-foot shoreline and river lines from UGRC, written by `python lake_geometry.py`. Run by hand; the shapes do not change.
+Moved to its own repository, `jzselby/great-salt-lake`, served at `greatsaltlake.jzselby.com`. This Worker redirects the old `jzselby.com/great-salt-lake/` address there.
 
 ## Add a reservoir
 
