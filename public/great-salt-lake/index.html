@@ -105,11 +105,6 @@ header.top{padding-block:34px 24px}
 .hit:focus-visible .ring,.hit.on .ring{stroke-width:4.5}
 .hit .fr{opacity:0;fill:none;stroke-width:2.5;stroke-dasharray:4 3}
 .hit:focus-visible .fr{opacity:1}
-.flowline{fill:none;stroke-linecap:round;stroke-dasharray:3 13;animation:flow 2.2s linear infinite}
-@keyframes flow{to{stroke-dashoffset:-16}}
-.evap{animation:rise 3.2s ease-in-out infinite}
-@keyframes rise{0%{transform:translateY(6px);opacity:0}35%{opacity:.95}100%{transform:translateY(-10px);opacity:0}}
-@media (prefers-reduced-motion:reduce){.flowline,.evap{animation:none}.evap{opacity:.85}}
 .side{display:flex;flex-direction:column;gap:16px;min-width:0}
 .areabar{gap:8px}
 .areabar .bar{display:flex;height:22px;border-radius:5px;overflow:hidden;gap:2px}
@@ -395,7 +390,7 @@ function drawMap(){
   const svg=$("#map"),sat=mapMode==="sat"||!WAT;svg.textContent="";svg.setAttribute("class",sat?"":"dg");
   $("#mapbox").classList.toggle("dg",!sat);$("#legSat").hidden=!sat;$("#legDg").hidden=sat;
   // labels are sized in screen pixels, so they stay readable when the map is narrow
-  const k=P.W/Math.max(280,svg.clientWidth||P.W),compact=k>1.25,fs=Math.max(11.5,11*k),u=fs/11.5;
+  const k=P.W/Math.max(280,svg.clientWidth||P.W),compact=k>1.25,fs=Math.max(11.5,11*k),fsAll=fs,u=fs/11.5;
   const C=sat?{inn:"var(--map-in)",out:"var(--map-out)",ring:"var(--map-ink)",gauge:"var(--map-ink)",gring:"var(--map-halo)",int:"var(--map-int)",river:"var(--map-river)",dash:"var(--map-ink)",evap:"var(--map-ink)"}
              :{inn:"var(--g-river)",out:"var(--g-out)",ring:"var(--surface)",gauge:"var(--ink)",gring:"var(--surface)",int:"var(--ink3)",river:"var(--g-river)",dash:"var(--surface)",evap:"var(--g-out)"};
   if(sat){
@@ -418,18 +413,19 @@ function drawMap(){
     el("image",{href:"data/lake.jpg",x:0,y:0,width:P.W,height:P.H,preserveAspectRatio:"none",mask:"url(#footMask)",opacity:.3},svg);
     el("path",{d:pathOf(WAT.other,true),fill:"var(--g-pond)","fill-rule":"evenodd",opacity:.8},svg);
     el("path",{d:pathOf(WAT.south,true),fill:"var(--g-south)","fill-rule":"evenodd",opacity:.8},svg);
-    el("path",{d:pathOf(WAT.north,true),fill:"var(--g-north)","fill-rule":"evenodd",opacity:.8},svg);
+    el("path",{id:"northWater",d:pathOf(WAT.north,true),fill:"var(--g-north)","fill-rule":"evenodd",opacity:.8},svg);
   }
   const inBox=p=>p.some(q=>q[0]>P.lon0-.05&&q[0]<P.lon1+.05&&q[1]>P.lat1-.05&&q[1]<P.lat0+.05);
   const maxNow=Math.max(...RIV.map(r=>r.d.mean30)),maxWY=Math.max(...RIV.map(r=>r.wy[1]));
   RIV.forEach(r=>{const d=pathOf(GEO.rivers[r.geo[0]].filter(inBox),false),
       w=sat?1.4+2.8*Math.sqrt(r.d.mean30/maxNow):2+5.5*Math.sqrt(r.wy[1]/maxWY);   // diagram: width by water-year volume
     el("path",{d,fill:"none",stroke:C.river,"stroke-width":w.toFixed(1),"stroke-linecap":"round","stroke-linejoin":"round",opacity:.92},svg);
-    el("path",{d,class:"flowline",stroke:C.dash,"stroke-width":Math.max(1,w*(sat?.36:.24)).toFixed(1),opacity:sat?.9:.75},svg)});
+});
   const txt=(cls,lon,lat,s,size,anchor,dx=0,dy=0)=>{const [x,y]=px(lon,lat);const t=el("text",{class:cls,x:x+dx,y:y+dy,"text-anchor":anchor||"middle","font-size":size},svg);t.textContent=s;return t};
-  [[-112.5,41.02],[-112.3,40.8],[-112.76,41.36]].forEach((q,i)=>{const [x,y]=px(q[0],q[1]);const g=el("g",{transform:`translate(${x},${y}) scale(${sat?u:u*1.5})`},svg);el("path",{d:"M0 8V-6M-4.5 -1.5L0 -6L4.5 -1.5",fill:"none",stroke:C.evap,"stroke-width":sat?1.6:2.1,"stroke-linecap":"round","stroke-linejoin":"round",class:"evap",style:`animation-delay:${i*.9}s`},g)});
   if(showLabels){
-    txt("m-water",-112.75,41.46,"NORTH ARM",fs*1.05);txt("m-water",-112.47,41.1,"SOUTH ARM",fs*1.05);
+    // arm names sit where each arm's water is widest; on phones they stack so they stay inside it
+    const arm=(lon,lat,a,b,id)=>{if(compact){const z=fs*.85;txt("m-water",lon,lat,a,z,"middle",0,-z*.2).setAttribute("id",id);txt("m-water",lon,lat,b,z,"middle",0,z*.95).setAttribute("id",id+"2")}else txt("m-water",lon,lat,a+" "+b,fs*1.05).setAttribute("id",id)};
+    arm(compact?-112.765:-112.737,compact?41.392:41.385,"NORTH","ARM","northLabel");arm(-112.47,41.1,"SOUTH","ARM","southLabel");
     if(!sat&&!compact){txt("m-label",-113.11,41.7,"Exposed lakebed",fs*.95,"start");txt("m-place",-113.11,41.7,"below 4,200 ft",fs*.88,"start",0,fs*1.25)}
     if(!compact)[["Salt Lake City",-111.891,40.761,1],["Ogden",-111.973,41.223],["Brigham City",-112.016,41.51]].forEach(c=>{const [x,y]=px(c[1],c[2]);el("circle",{cx:x,cy:y,r:2.2,fill:sat?"var(--map-ink)":"var(--ink2)",opacity:.75},svg);txt("m-place",c[1],c[2],c[0],fs*.9,c[3]?"end":"start",c[3]?-7:7,c[3]?-6:4)});
   }
@@ -439,8 +435,8 @@ function drawMap(){
   const when=(sat?SAT&&SAT.date:WAT&&WAT.date);
   el("text",{class:"m-credit",x:10,y:fs*1.3,"font-size":Math.max(9,10*k)},svg).textContent=(compact?"Sentinel-2":sat?"Copernicus Sentinel-2":"Water traced from Copernicus Sentinel-2")+(when?", "+dfmt(when):"");
   // markers with label chips. side: r(ight) l(eft) b(elow) a(bove)
-  const hit=(id,lon,lat,label,sub,color,shape,side,always)=>{const [x,y]=px(lon,lat),on=sel===id;
-    const key=id+":"+lon,g=el("g",{class:"hit"+(on?" on":""),tabindex:0,role:"button","aria-label":label+(sub?", "+sub:""),"aria-pressed":on,"data-id":id,"data-key":key},svg);
+  const hit=(id,lon,lat,label,sub,color,shape,side,always,aria,cap)=>{const fs=Math.min(fsAll,cap||1e9);const [x,y]=px(lon,lat),on=sel===id;
+    const key=id+":"+lon,g=el("g",{class:"hit"+(on?" on":""),tabindex:0,role:"button","aria-label":aria||label+(sub?", "+sub:""),"aria-pressed":on,"data-id":id,"data-key":key},svg);
     el("circle",{cx:x,cy:y,r:16*u,fill:"transparent"},g);el("circle",{class:"fr",cx:x,cy:y,r:13*Math.min(u,1.5),stroke:sat?"var(--map-ink)":"var(--ink)"},g);
     const mk=el("g",{transform:`translate(${x},${y}) scale(${Math.min(u,1.5)})`},g);
     if(shape==="sq")el("rect",{class:"ring",x:-5.5,y:-5.5,width:11,height:11,rx:2,fill:color,stroke:C.gring,"stroke-width":2},mk);
@@ -467,7 +463,8 @@ function drawMap(){
     sat?n0(r.d.latest.cfs)+" cfs":compact?n0(r.pctWY*100)+"%":n0(r.pctWY*100)+"% of median",C.inn,"dot",(!sat||compact)&&r.id==="jordan"?"a":r.side,true));
   hit("south",-112.2136,40.7313,"South arm",n1(L.south.latest.ft)+" ft",C.gauge,"sq",compact||!sat?"l":"b",true);
   // drawn on the water; the gauge itself is on the east shore near Saline
-  hit("north",-112.6,41.29,"North arm",n1(L.north.latest.ft)+" ft",C.gauge,"sq",compact?"l":"b",true);
+  // On phones the pill would be wider than the arm, so it carries the level only; the name is the label above it.
+  hit("north",-112.68,41.33,compact?n1(L.north.latest.ft)+" ft":"North arm",compact?"":n1(L.north.latest.ft)+" ft",C.gauge,"sq","b",true,"North arm, "+n1(L.north.latest.ft)+" ft",compact?19:0);
 }
 function drawArea(){
   const box=$("#areabar");if(!SAT){box.hidden=true;return}box.hidden=false;
