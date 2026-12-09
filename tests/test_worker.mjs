@@ -28,8 +28,26 @@ test("the Legislature tracker runs from 6:21 a.m. to 11:21 p.m. and rests overni
 test("jobs started by the hourly line say so, and this repository's own jobs are unchanged", () => {
   assert.deepEqual(jobsFor("21 * * * *", Date.parse("2026-12-04T20:21:00Z")),
     [{ repo: "jzselby/utah-leg", workflow: "sync.yml", inputs: { scheduled: "true" } }]);
-  assert.deepEqual(jobsFor("11 1 * * *", 0), [
-    { repo: "jzselby/utah-reservoirs", workflow: "weather.yml" }, { repo: "jzselby/utah-reservoirs", workflow: "lake.yml" }]);
+  assert.deepEqual(jobsFor("11 1 * * *", 0), [{ repo: "jzselby/utah-reservoirs", workflow: "weather.yml" }]);
   assert.deepEqual(names("11 */3 * * *", 0), ["jzselby/utah-reservoirs update.yml"]);
   assert.deepEqual(jobsFor("5 5 * * *", 0), []);
+});
+
+const LAKE = "jzselby/great-salt-lake update.yml";
+const OUTLINE = "jzselby/great-salt-lake outline.yml";
+
+test("the Great Salt Lake gauges update at 6:21 p.m. in Utah, winter and summer", () => {
+  assert.deepEqual(names("21 * * * *", "2026-12-05T01:21:00Z"), [LEG, LAKE]);    // 6:21 p.m. MST
+  assert.deepEqual(names("21 * * * *", "2027-07-05T00:21:00Z"), [LEG, LAKE]);    // 6:21 p.m. MDT
+  assert.deepEqual(names("21 * * * *", "2026-12-05T02:21:00Z"), [LEG]);          // 7:21 p.m.
+});
+
+test("the Great Salt Lake outline is retraced at 3:21 a.m. on the 1st of Feb, May, Aug and Nov only", () => {
+  assert.deepEqual(names("21 * * * *", "2027-02-01T10:21:00Z"), [OUTLINE]);      // Feb. 1, MST
+  assert.deepEqual(names("21 * * * *", "2027-05-01T09:21:00Z"), [OUTLINE]);      // May 1, MDT
+  assert.deepEqual(names("21 * * * *", "2027-08-01T09:21:00Z"), [OUTLINE]);
+  assert.deepEqual(names("21 * * * *", "2027-11-01T09:21:00Z"), [OUTLINE]);      // Nov. 1 is still MDT in 2027
+  assert.deepEqual(names("21 * * * *", "2027-02-02T10:21:00Z"), []);             // the 2nd
+  assert.deepEqual(names("21 * * * *", "2027-03-01T10:21:00Z"), []);             // March
+  assert.deepEqual(names("21 * * * *", "2027-02-01T11:21:00Z"), []);             // 4:21 a.m.
 });

@@ -25,6 +25,11 @@ const BY_UTAH_HOUR = [
   { repo: "jzselby/utah-leg", workflow: "sync.yml", from: 6, to: 23 },
   // Civic Scout's morning briefing: 7:21 a.m., after slcbuilding's update at about 7.
   { repo: "jzselby/civic-scout", workflow: "daily.yml", from: 7, to: 9 },
+  // Great Salt Lake gauges: 6:21 p.m. every day.
+  { repo: "jzselby/great-salt-lake", workflow: "update.yml", from: 18, to: 18 },
+  // Great Salt Lake water outline, retraced from satellite imagery: 3:21 a.m. on the 1st of
+  // February, May, August and November.
+  { repo: "jzselby/great-salt-lake", workflow: "outline.yml", from: 3, to: 3, day: 1, months: [2, 5, 8, 11] },
 ];
 
 export function utahHour(time) {
@@ -32,11 +37,19 @@ export function utahHour(time) {
     .format(new Date(time)));
 }
 
+// Utah's calendar date at a moment: { month, day }.
+export function utahDate(time) {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver", month: "numeric", day: "numeric" }).formatToParts(new Date(time));
+  return { month: Number(parts.find((p) => p.type === "month").value), day: Number(parts.find((p) => p.type === "day").value) };
+}
+
 // The jobs one cron tick starts: [{ repo, workflow, inputs }].
 export function jobsFor(cron, time) {
   if (cron === HOURLY) {
     const hour = utahHour(time);
+    const { month, day } = utahDate(time);
     return BY_UTAH_HOUR.filter((job) => job.from <= hour && hour <= job.to)
+      .filter((job) => (job.day === undefined || job.day === day) && (job.months === undefined || job.months.includes(month)))
       .map(({ repo, workflow }) => ({ repo, workflow, inputs: { scheduled: "true" } }));
   }
   return (SCHEDULE[cron] || []).map((workflow) => ({ repo: REPO, workflow }));
