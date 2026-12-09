@@ -9,12 +9,9 @@
 const REPO = "jzselby/utah-reservoirs";
 // Which job each cron line in wrangler.jsonc starts. Times are UTC and ignore daylight saving:
 // the weather edition is prepared at 6:11 p.m. Mountain standard time (7:11 p.m. in summer).
-// The Great Salt Lake gauges are refreshed on the same daily run; its water outline is retraced
-// from satellite imagery on the 1st of February, May, August and November.
 const SCHEDULE = {
-  "11 1 * * *": ["weather.yml", "lake.yml"],
+  "11 1 * * *": ["weather.yml"],
   "11 */3 * * *": ["update.yml"],
-  "17 9 1 2,5,8,11 *": ["lake_satellite.yml"],
 };
 
 // Jobs in the other repositories go by Utah's clock, so daylight saving does not move
@@ -112,18 +109,13 @@ export async function route(request, asset) {
     return path.startsWith("/landing") ? asset("/__missing__") : asset(path);
   }
 
-  if (host === `greatsaltlake.${DOMAIN}`) {
-    // Same arrangement as weather: the page lives in /great-salt-lake/ but is this hostname's front page.
-    if (path === LAKE || path.startsWith(`${LAKE}/`)) {
-      return Response.redirect(`https://${host}${path.slice(LAKE.length) || "/"}${url.search}`, 301);
-    }
-    return asset(`${LAKE}${path}`);
-  }
-
   if (host === DOMAIN || host === `www.${DOMAIN}`) {
-    // The project list, plus the fonts it loads and the Great Salt Lake page at /great-salt-lake/.
+    // The project list, plus the fonts it loads.
     if (path === "/") return asset("/landing/");
-    if (path === LAKE || path.startsWith(`${LAKE}/`)) return asset(path);
+    // The Great Salt Lake page moved to its own site (jzselby/great-salt-lake); keep old links working.
+    if (path === LAKE || path.startsWith(`${LAKE}/`)) {
+      return Response.redirect(`https://greatsaltlake.${DOMAIN}${path.slice(LAKE.length) || "/"}${url.search}`, 301);
+    }
     return path.startsWith("/fonts/") ? asset(path) : asset("/__missing__");
   }
 
