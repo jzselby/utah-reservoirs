@@ -97,7 +97,6 @@ export default {
 };
 
 const DOMAIN = "jzselby.com";
-const LAKE = "/great-salt-lake";
 
 // asset(path) fetches a file from ./public by its path there.
 export async function route(request, asset) {
@@ -119,17 +118,7 @@ export async function route(request, asset) {
     if (path === "/weather" || path.startsWith("/weather/")) {
       return Response.redirect(`https://weather.${DOMAIN}${path.slice("/weather".length) || "/"}${url.search}`, 301);
     }
-    return path.startsWith("/landing") ? asset("/__missing__") : asset(path);
-  }
-
-  if (host === DOMAIN || host === `www.${DOMAIN}`) {
-    // The project list, plus the fonts it loads.
-    if (path === "/") return asset("/landing/");
-    // The Great Salt Lake page moved to its own site (jzselby/great-salt-lake); keep old links working.
-    if (path === LAKE || path.startsWith(`${LAKE}/`)) {
-      return Response.redirect(`https://greatsaltlake.${DOMAIN}${path.slice(LAKE.length) || "/"}${url.search}`, 301);
-    }
-    return path.startsWith("/fonts/") ? asset(path) : asset("/__missing__");
+    return asset(path);
   }
 
   // The workers.dev address keeps the original layout: reservoirs at /, weather at /weather/.
