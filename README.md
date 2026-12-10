@@ -34,7 +34,11 @@ Published files: `data/site.json` (what the page loads) and `data/history/{id}.j
 
 ## Great Salt Lake page
 
-Moved to its own repository, `jzselby/great-salt-lake`, served at `greatsaltlake.jzselby.com`. This Worker redirects the old `jzselby.com/great-salt-lake/` address there.
+Moved to its own repository, `jzselby/great-salt-lake`, served at `greatsaltlake.jzselby.com`. The `jzselby-site` Worker (repository `jzselby/jzselby-site`) redirects the old `jzselby.com/great-salt-lake/` address there.
+
+## jzselby.com front page
+
+Moved to its own repository, `jzselby/jzselby-site`, served by the `jzselby-site` Worker. This Worker serves only `weather.jzselby.com`, `reservoirs.jzselby.com` and its workers.dev address, and still runs the scheduled jobs for every site on the domain.
 
 ## Add a reservoir
 
