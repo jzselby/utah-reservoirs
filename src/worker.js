@@ -21,8 +21,8 @@ const SCHEDULE = {
 // are second and third tries, not second and third briefings.
 const HOURLY = "21 * * * *";
 const BY_UTAH_HOUR = [
-  // The Legislature tracker: every hour from 6:21 a.m. to 11:21 p.m.
-  { repo: "jzselby/utah-leg", workflow: "sync.yml", from: 6, to: 23 },
+  // The Legislature tracker: every four hours from 6:21 a.m. (6:21, 10:21, 2:21, 6:21 and 10:21 p.m.).
+  { repo: "jzselby/utah-leg", workflow: "sync.yml", from: 6, to: 23, every: 4 },
   // Civic Scout's morning briefing: 7:21 a.m., after slcbuilding's update at about 7.
   { repo: "jzselby/civic-scout", workflow: "daily.yml", from: 7, to: 9 },
   // Great Salt Lake gauges: 6:21 p.m. every day.
@@ -49,6 +49,7 @@ export function jobsFor(cron, time) {
     const hour = utahHour(time);
     const { month, day } = utahDate(time);
     return BY_UTAH_HOUR.filter((job) => job.from <= hour && hour <= job.to)
+      .filter((job) => job.every === undefined || (hour - job.from) % job.every === 0)
       .filter((job) => (job.day === undefined || job.day === day) && (job.months === undefined || job.months.includes(month)))
       .map(({ repo, workflow }) => ({ repo, workflow, inputs: { scheduled: "true" } }));
   }
