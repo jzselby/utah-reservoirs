@@ -7,16 +7,14 @@
 // and write" on every repository named below.
 
 const REPO = "jzselby/utah-reservoirs";
-// Which job each cron line in wrangler.jsonc starts. Times are UTC and ignore daylight saving:
-// the weather edition is prepared at 6:11 p.m. Mountain standard time (7:11 p.m. in summer).
+// Which job each cron line in wrangler.jsonc starts. Times are UTC and ignore daylight saving.
 const SCHEDULE = {
-  "11 1 * * *": ["weather.yml"],
   "11 */3 * * *": ["update.yml"],
 };
 
 // Jobs in the other repositories go by Utah's clock, so daylight saving does not move
 // them: this cron line ticks every hour, and each job names the Utah hours it runs in.
-// Both workflows take `scheduled`, which makes a start that turns out to be unneeded
+// Every workflow takes `scheduled`, which makes a start that turns out to be unneeded
 // harmless: the briefing skips itself once the day's report exists, so 8:21 and 9:21
 // are second and third tries, not second and third briefings.
 const HOURLY = "21 * * * *";
@@ -27,6 +25,9 @@ const BY_UTAH_HOUR = [
   { repo: "jzselby/civic-scout", workflow: "daily.yml", from: 7, to: 9 },
   // Great Salt Lake gauges: 6:21 p.m. every day.
   { repo: "jzselby/great-salt-lake", workflow: "update.yml", from: 18, to: 18 },
+  // The weather page's daily edition: 6:21 p.m., inside the 4 p.m. to 4 p.m. window that makes
+  // the next day's edition (see weather.py in that repository).
+  { repo: "jzselby/utah-weather", workflow: "weather.yml", from: 18, to: 18 },
   // Great Salt Lake water outline, retraced from satellite imagery: 3:21 a.m. on the 1st of
   // February, May, August and November.
   { repo: "jzselby/great-salt-lake", workflow: "outline.yml", from: 3, to: 3, day: 1, months: [2, 5, 8, 11] },
@@ -90,8 +91,8 @@ export default {
     if (results.some((r) => r.status === "rejected")) throw new Error("one or more jobs failed to start");
   },
 
-  // Every request comes here first (run_worker_first in wrangler.jsonc) so that each
-  // hostname can show its own page; the files themselves still come from ./public.
+  // Every request comes here first (run_worker_first in wrangler.jsonc) so that old weather
+  // addresses can be sent on; the files themselves still come from ./public.
   async fetch(request, env) {
     return route(request, (path) => env.ASSETS.fetch(new Request(new URL(path, request.url), request)));
   },
@@ -102,26 +103,12 @@ const DOMAIN = "jzselby.com";
 // asset(path) fetches a file from ./public by its path there.
 export async function route(request, asset) {
   const url = new URL(request.url);
-  const host = url.hostname.toLowerCase();
   const path = url.pathname;
 
-  if (host === `weather.${DOMAIN}`) {
-    // The weather page lives in /weather/ but is this hostname's front page. Its own files
-    // (suncalc.js) are tried there first; shared ones (/data/...) fall through to the root.
-    if (path === "/weather" || path.startsWith("/weather/")) {
-      return Response.redirect(`https://${host}${path.slice("/weather".length) || "/"}${url.search}`, 301);
-    }
-    const own = await asset(`/weather${path}`);
-    return own.status === 404 && path !== "/" ? asset(path) : own;
+  // The weather page used to live here in /weather/. It moved to its own site
+  // (jzselby/utah-weather, weather.jzselby.com); old addresses are sent there.
+  if (path === "/weather" || path.startsWith("/weather/")) {
+    return Response.redirect(`https://weather.${DOMAIN}${path.slice("/weather".length) || "/"}${url.search}`, 301);
   }
-
-  if (host === `reservoirs.${DOMAIN}`) {
-    if (path === "/weather" || path.startsWith("/weather/")) {
-      return Response.redirect(`https://weather.${DOMAIN}${path.slice("/weather".length) || "/"}${url.search}`, 301);
-    }
-    return asset(path);
-  }
-
-  // The workers.dev address keeps the original layout: reservoirs at /, weather at /weather/.
   return asset(path);
 }
