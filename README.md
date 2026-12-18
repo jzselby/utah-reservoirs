@@ -22,15 +22,9 @@ python -m http.server -d public   # then open http://localhost:8000
 
 Published files: `data/site.json` (what the page loads) and `data/history/{id}.json` (full history per reservoir).
 
-## Local weather page (newspaper edition)
+## Local weather page
 
-`public/weather/index.html` reads `public/data/weather.json`, written by `python weather.py` (`--dry-run` prints a summary, `--now <ISO time>` replays a moment). The page is a once-a-day edition prepared in the evening, not a live feed. The edition date E is the America/Denver date of (now + 8 hours): a run from 4 p.m. on day D to 4 p.m. on D+1 makes the edition for D+1 (the scheduled run is about 6:11 p.m. Mountain).
-
-- Forecasts, the Utah map, ski snow, air quality, sun and moon are for E.
-- The almanac and the "Utah <weekday>" table are for E-1, the day of preparation, with figures up to press time (`through` marks a partial day). Sources, in order: the NWS climate report (CLI) for Salt Lake City, Cedar City, Moab and Vernal; NWS station observations (normals, records and year totals from ACIS); ACIS for the last complete day. The NWS RTP product is tried first for airports but api.weather.gov currently lists none.
-- Rivers are read at press time; reservoirs are copied from `public/data/site.json` into the `reservoirs` section.
-- Without `AIRNOW_API_KEY` the previous air-quality forecast (under 24 hours old) is carried forward.
-- Cities and stations are in `weather_config.json`; tests are in `tests/test_weather.py` (`python -m pytest -q`).
+Moved to its own repository, `jzselby/utah-weather`, served at `weather.jzselby.com`. It reads this site's `data/site.json` over the web for its Reservoirs box, so keep that file's address and the `reservoirs` list in it stable. This Worker redirects the old `/weather/` addresses there.
 
 ## Great Salt Lake page
 
@@ -38,7 +32,7 @@ Moved to its own repository, `jzselby/great-salt-lake`, served at `greatsaltlake
 
 ## jzselby.com front page
 
-Moved to its own repository, `jzselby/jzselby-site`, served by the `jzselby-site` Worker. This Worker serves only `weather.jzselby.com`, `reservoirs.jzselby.com` and its workers.dev address, and still runs the scheduled jobs for every site on the domain.
+Moved to its own repository, `jzselby/jzselby-site`, served by the `jzselby-site` Worker. This Worker serves only `reservoirs.jzselby.com` and its workers.dev address, and still runs the scheduled jobs for every site on the domain.
 
 ## Add a reservoir
 
@@ -46,17 +40,18 @@ Edit `reservoirs.json`, then run `python collect.py --backfill` to pull its hist
 
 ## Deploy
 
-`wrangler.jsonc` configures a static-assets-only Worker. Its `name` must match the Worker's name in the Cloudflare dashboard.
+`wrangler.jsonc` configures the Worker: static files from `public/` plus the small script in `src/worker.js`. Its `name` must match the Worker's name in the Cloudflare dashboard.
 
 ## The scheduler
 
-GitHub's own scheduler starts runs hours late for this account, or not at all, so every timed job is started by this Worker's Cloudflare cron instead (`src/worker.js`, `triggers` in `wrangler.jsonc`). That covers this repository's jobs and the other sites':
+GitHub's own scheduler starts runs hours late for this account, or not at all, so every timed job is started by this Worker's Cloudflare cron instead (`src/worker.js`, `triggers` in `wrangler.jsonc`). That covers this repository's job and the other sites':
 
 | Job | Repository | When (Utah time) |
 | --- | --- | --- |
 | Reservoirs | here, `update.yml` | every three hours at 11 past |
-| Weather edition, lake gauges | here, `weather.yml`, `lake.yml` | once a day, 6:11 p.m. standard time (7:11 p.m. in summer) |
-| Lake outline from satellite | here, `lake_satellite.yml` | the 1st of February, May, August and November |
+| Weather edition | `jzselby/utah-weather`, `weather.yml` | once a day, 6:21 p.m. |
+| Great Salt Lake gauges | `jzselby/great-salt-lake`, `update.yml` | once a day, 6:21 p.m. |
+| Great Salt Lake outline from satellite | `jzselby/great-salt-lake`, `outline.yml` | 3:21 a.m. on the 1st of February, May, August and November |
 | Legislature tracker | `jzselby/utah-leg`, `sync.yml` | every hour at 21 past, 6 a.m. to 11 p.m. |
 | Civic Scout briefing | `jzselby/civic-scout`, `daily.yml` | 7:21 a.m.; tried again at 8:21 and 9:21, which do nothing once the day's briefing exists |
 

@@ -2,20 +2,19 @@
   // "name" must match the Worker's name in the Cloudflare dashboard.
   "name": "utah-reservoirs",
   "compatibility_date": "2026-10-15",
-  // The script starts the GitHub jobs on a timer and gives each hostname its front page;
-  // pages and data are static files.
+  // The script starts the GitHub jobs on a timer and sends old /weather/ addresses to the weather
+  // site; pages and data are static files.
   "main": "src/worker.js",
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    // Let src/worker.js see every request, so each hostname gets its own front page.
+    // Let src/worker.js see every request, so it can redirect the old /weather/ addresses.
     "run_worker_first": true
   },
-  // UTC. Weather edition once a day (6:11 p.m. Mountain standard time); reservoirs every three hours.
-  // The hourly line starts the jobs of the other sites (the Legislature tracker, Civic Scout),
-  // which go by Utah's clock. Each line must also appear in src/worker.js (SCHEDULE or HOURLY).
+  // UTC. Reservoirs every three hours. The hourly line starts the jobs of the other sites (the
+  // weather page, the Legislature tracker, Civic Scout, Great Salt Lake), which go by Utah's clock. Each line must also appear in src/worker.js (SCHEDULE or HOURLY).
   "triggers": {
-    "crons": ["11 1 * * *", "11 */3 * * *", "21 * * * *"]
+    "crons": ["11 */3 * * *", "21 * * * *"]
   },
   "observability": { "enabled": true },
   // Keep variables set in the Cloudflare dashboard across deploys.

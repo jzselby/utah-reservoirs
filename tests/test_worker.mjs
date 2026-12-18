@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { jobsFor, utahHour } from "../src/worker.js";
+import { jobsFor, route, utahHour } from "../src/worker.js";
 
 const names = (cron, when) => jobsFor(cron, Date.parse(when)).map((job) => `${job.repo} ${job.workflow}`);
 const LEG = "jzselby/utah-leg sync.yml";
@@ -34,17 +34,20 @@ test("the Legislature tracker runs every four hours from 6:21 a.m. to 10:21 p.m.
 test("jobs started by the hourly line say so, and this repository's own jobs are unchanged", () => {
   assert.deepEqual(jobsFor("21 * * * *", Date.parse("2026-12-04T21:21:00Z")),
     [{ repo: "jzselby/utah-leg", workflow: "sync.yml", inputs: { scheduled: "true" } }]);
-  assert.deepEqual(jobsFor("11 1 * * *", 0), [{ repo: "jzselby/utah-reservoirs", workflow: "weather.yml" }]);
-  assert.deepEqual(names("11 */3 * * *", 0), ["jzselby/utah-reservoirs update.yml"]);
+  assert.deepEqual(jobsFor("11 */3 * * *", 0), [{ repo: "jzselby/utah-reservoirs", workflow: "update.yml" }]);
+  assert.deepEqual(jobsFor("11 1 * * *", 0), []);                                // the weather edition's old line
   assert.deepEqual(jobsFor("5 5 * * *", 0), []);
 });
 
 const LAKE = "jzselby/great-salt-lake update.yml";
 const OUTLINE = "jzselby/great-salt-lake outline.yml";
 
-test("the Great Salt Lake gauges update at 6:21 p.m. in Utah, winter and summer", () => {
-  assert.deepEqual(names("21 * * * *", "2026-12-05T01:21:00Z"), [LEG, LAKE]);    // 6:21 p.m. MST
-  assert.deepEqual(names("21 * * * *", "2027-07-05T00:21:00Z"), [LEG, LAKE]);    // 6:21 p.m. MDT
+const WEATHER = "jzselby/utah-weather weather.yml";
+
+test("the Great Salt Lake gauges and the weather edition start at 6:21 p.m. in Utah, winter and summer", () => {
+  assert.deepEqual(names("21 * * * *", "2026-12-05T01:21:00Z"), [LEG, LAKE, WEATHER]);    // 6:21 p.m. MST
+  assert.deepEqual(names("21 * * * *", "2027-07-05T00:21:00Z"), [LEG, LAKE, WEATHER]);    // 6:21 p.m. MDT
+  assert.deepEqual(names("21 * * * *", "2026-12-05T00:21:00Z"), []);             // 5:21 p.m.
   assert.deepEqual(names("21 * * * *", "2026-12-05T02:21:00Z"), []);             // 7:21 p.m.
 });
 
@@ -56,4 +59,17 @@ test("the Great Salt Lake outline is retraced at 3:21 a.m. on the 1st of Feb, Ma
   assert.deepEqual(names("21 * * * *", "2027-02-02T10:21:00Z"), []);             // the 2nd
   assert.deepEqual(names("21 * * * *", "2027-03-01T10:21:00Z"), []);             // March
   assert.deepEqual(names("21 * * * *", "2027-02-01T11:21:00Z"), []);             // 4:21 a.m.
+});
+
+test("old /weather/ addresses go to the weather site; everything else is served from ./public", async () => {
+  const asset = async (path) => new Response(path);
+  for (const host of ["reservoirs.jzselby.com", "utah-reservoirs.example.workers.dev"]) {
+    const moved = await route(new Request(`https://${host}/weather/`), asset);
+    assert.equal(moved.status, 301);
+    assert.equal(moved.headers.get("location"), "https://weather.jzselby.com/");
+    const file = await route(new Request(`https://${host}/weather/suncalc.js?v=2`), asset);
+    assert.equal(file.headers.get("location"), "https://weather.jzselby.com/suncalc.js?v=2");
+    assert.equal(await (await route(new Request(`https://${host}/data/site.json`), asset)).text(), "/data/site.json");
+    assert.equal(await (await route(new Request(`https://${host}/weatherman`), asset)).text(), "/weatherman");
+  }
 });
